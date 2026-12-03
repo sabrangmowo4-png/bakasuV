@@ -367,6 +367,38 @@ jobs:
           git diff --shortstat "$PRE" HEAD || true
           echo "::notice::Upstream CIP ${CIP_BRANCH} @ $(git rev-parse --short=8 "$CIP_REF") di-merge ke tree"
 
+      - name: Cek commit source terbaru (f2fs, BFQ, kyber, BBR, mm/vmscan, Simple LMK) ada di tree (informasi)
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          echo "Tip source: $(git log -1 --format='%h %s (%ad)' --date=short)"
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            echo "::notice::clone masih dangkal (merge CIP mati?); cek riwayat dilewati"; exit 0
+          fi
+          miss=0
+          while read -r h name; do
+            [ -n "$h" ] || continue
+            if ! git cat-file -e "${h}^{commit}" 2>/dev/null; then
+              echo "INFO    tidak ada di repo (mungkin riwayat di-rebase): ${h:0:8} ${name}"
+            elif git merge-base --is-ancestor "$h" HEAD; then
+              echo "OK      ${h:0:8} ${name}"
+            else
+              echo "::warning::${h:0:8} ${name} TIDAK ada di riwayat tree"; miss=1
+            fi
+          done <<'LIST'
+          1bd40e9cae24a29e941f8b7e884ce3c9581ac083 tcp: bbr: use BBR as the default congestion control
+          acdf5f23dd532bbacc420540497bfcc243f5493f block/kyber: Refresh async depth and keep offline samples
+          ce26077f335ee912f3c4da08fa453d3953c5765f block/bfq: Confirm a waker before injecting it
+          4bb416548e7a2664adba353c1e9612806a391c8e block/bfq: Serve the queue woken by the in-service queue
+          5d2417573c9db69b97a8f08c0e25e9d31f21eb31 f2fs: Pin compressed clusters in mkwrite
+          a6e90969a6320ee4bcbbea9b104c977693981b93 mm: Bound reclaim and compaction isolation waits
+          055fb87e4bf74f33ade2e0869fc67e68d9d919c4 mm/vmscan: Account MGLRU eviction like inactive reclaim
+          e1fdb2231dafe13bc4f122de8fc77144e878f31c mm/vmscan: Default MGLRU min_ttl to 1s
+          ccf75e707a8a0b04f7caa1a94f8ee6b3661578cc mm/vmscan: Do not abort kswapd when waiters hit zero
+          af26c92677c764a36731f4ac1307532b54ddcdf1 simple_lmk: Do not RT-boost victims
+          LIST
+          [ "$miss" = 0 ] && echo "::notice::commit source terbaru ada di tree (tidak tertimpa merge CIP)" || true
+
       - name: Bump versi source kernel (localversion-st)
         working-directory: kernel
         run: |
