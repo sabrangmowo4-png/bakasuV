@@ -5,9 +5,9 @@ name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP
 #
 # Metode root : BakaSU (Baka-SU/BakaSU) built-in (CONFIG_KSU=y), mode "SUSFS Inline Hook". Manager: APK com.resukisu.resukisu
 #               v4.2.0-rc3 (versionCode 35292), sertifikat "ReSukiSU" size 0x377 sha256 d3469712... (cocok dengan APK
-#               BakaSU_v4_2_0-rc3_35293-arm64-v8a-release.apk; sertifikat APK 35293 sudah diverifikasi sama dengan 35285-35292).
-#               ksu_ref default = 44011d7bfb16 (ujung main 1 Des 2026, "ci(ksubot): refactor upload script with pyTelegramBotAPI (#685)",
-#               run Actions 46560032796; manager 35293 = 35292 + 1 commit sejak 6a9851e). Sebelumnya: 6a9851e06ef5 (35292, run 46228091503).
+#               BakaSU_v4_2_0-rc3_35294-arm64-v8a-release.apk; sertifikat APK 35294 sudah diverifikasi sama dengan 35285-35293).
+#               ksu_ref default = 8f80c06 (ujung main 2 Des 2026, "kernel: recover unexported Clang target flags for preinit runner (#688)";
+#               manager 35294 = 35292 + 2 commit sejak 6a9851e: 44011d7 lalu 8f80c06). Sebelumnya: 44011d7 (35293), 6a9851e06ef5 (35292).
 #               Riwayat sejak 57b2db6 (35285): cac1e79 (35286, terjemahan) -> 4ca505a (35287, "kernel: re-add fallback for
 #               is_original_xxx failed" = perbaikan SELinux selinux_hide) -> 361fff8 (35288, Cargo.lock ksuinit) -> 99ff0a2 (35289,
 #               tautan Telegram) -> fa6fa4d (35290, terjemahan manager #678) -> fad39fb (35291, dependensi ksud #631)
@@ -44,8 +44,8 @@ on:
   workflow_dispatch:
     inputs:
       ksu_ref:
-        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). Default = 44011d7bfb16 (ujung main per 1 Des 2026, run Actions 46560032796; manager v4.2.0-rc3 / 35293). Memuat semua fix SELinux sebelumnya (2b558ca5, 4ca505a, 6a9851e). KOSONG = commit terbaru branch bawaan."
-        default: "44011d7bfb16c2a1fce585c4614128b8f10e780b"
+        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). Default = 8f80c06 (ujung main per 2 Des 2026, 'kernel: recover unexported Clang target flags for preinit runner (#688)'; manager v4.2.0-rc3 / 35294). Memuat semua fix SELinux sebelumnya (2b558ca5, 4ca505a, 6a9851e). KOSONG = commit terbaru branch bawaan."
+        default: "8f80c06"
         required: false
         type: string
       ksu_require_selinux_fix:
@@ -57,8 +57,8 @@ on:
         type: boolean
         default: true
       ksu_version_code:
-        description: "versionCode manager BakaSU yang dipakai. Default 35293 = APK BakaSU_v4_2_0-rc3_35293."
-        default: "35293"
+        description: "versionCode manager BakaSU yang dipakai. Default 35294 = APK BakaSU_v4_2_0-rc3_35294."
+        default: "35294"
         required: false
         type: string
       kernel_repo:
@@ -171,8 +171,8 @@ env:
   KSU_SELINUX_COMPAT_SUBJECT: "add ksu_advance_original_types compat layer"
   KSU_HOOK_MODE: susfs_inline
   KSU_SYNC_VERSION: ${{ inputs.ksu_sync_version == false && 'false' || 'true' }}
-  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35293' }}
-  # Identitas manager BakaSU v4.2.0-rc3 versionCode 35293 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU; sama dengan APK 35292)
+  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35294' }}
+  # Identitas manager BakaSU v4.2.0-rc3 versionCode 35294 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU; sama dengan APK 35292/35293)
   KSU_MANAGER_PKG: com.resukisu.resukisu
   KSU_MANAGER_CERT_SIZE: "0x377"
   KSU_MANAGER_CERT_SHA256: "d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
@@ -1301,7 +1301,7 @@ jobs:
             HFH="$(echo "$HFIXC" | head -1 | cut -d' ' -f1)"
             SEL_NOTE="${SEL_NOTE}, selinux_hide fallback ${HFH:-(kode)}"
           elif [ "$KSU_REQUIRE_SELINUX_FIX" = "true" ]; then
-            echo "::error::Fix selinux_hide ('${KSU_SELINUX_HIDE_FIX_SUBJECT}', 4ca505a) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru (default 44011d7bfb16) atau kosongkan ksu_ref; atau matikan ksu_require_selinux_fix."; exit 1
+            echo "::error::Fix selinux_hide ('${KSU_SELINUX_HIDE_FIX_SUBJECT}', 4ca505a) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru (default 8f80c06) atau kosongkan ksu_ref; atau matikan ksu_require_selinux_fix."; exit 1
           else
             echo "::warning::Fix selinux_hide tidak ditemukan di ${KSU_LABEL} (diizinkan lewat ksu_require_selinux_fix=false)"
             SEL_NOTE="${SEL_NOTE}, tanpa fix selinux_hide"
@@ -1318,7 +1318,7 @@ jobs:
             CFH="$(echo "$CFIXC" | head -1 | cut -d' ' -f1)"
             SEL_NOTE="${SEL_NOTE}, ksu_advance_original_types ${CFH:-(kode)}"
           elif [ "$KSU_REQUIRE_SELINUX_FIX" = "true" ]; then
-            echo "::error::ksu_advance_original_types ('${KSU_SELINUX_COMPAT_SUBJECT}', 6a9851e) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru (default 44011d7bfb16) atau kosongkan ksu_ref; atau matikan ksu_require_selinux_fix."; exit 1
+            echo "::error::ksu_advance_original_types ('${KSU_SELINUX_COMPAT_SUBJECT}', 6a9851e) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru (default 8f80c06) atau kosongkan ksu_ref; atau matikan ksu_require_selinux_fix."; exit 1
           else
             echo "::warning::ksu_advance_original_types tidak ditemukan di ${KSU_LABEL} (diizinkan lewat ksu_require_selinux_fix=false)"
             SEL_NOTE="${SEL_NOTE}, tanpa ksu_advance_original_types"
