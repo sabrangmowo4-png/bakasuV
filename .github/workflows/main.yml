@@ -39,7 +39,7 @@ name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP
 #               harus ikut v2.3.1 (driver dan modul dirilis berpasangan).
 # Kernel base : source tree di-merge dengan upstream CIP (linux-4.19.y-cip) SEBELUM patch lain (input merge_cip, default aktif),
 #               lalu bump localversion-st dan cherry-pick 3 commit Maya Kernel.
-# Toolchain   : AOSP Clang r639965 (clang 24.0.1, build 17033917; sama dengan kernel Starlight st21 di foto). LTO mengikuti input lto_mode (default full, fallback otomatis).
+# Toolchain   : AOSP Clang r639965 (clang 24.0.1). LTO mengikuti input lto_mode (default full, fallback otomatis).
 # Tree source TIDAK boleh membawa root/SUSFS bawaan: workflow berhenti jika terdeteksi.
 
 on:
@@ -116,11 +116,6 @@ on:
         description: "Commit/tag aerath-stuff/fgetpriority. Default = commit be4ea47 (v0.0.4). Kosong = ujung branch default (terbaru)."
         default: "be4ea47fa651c80a068e477d5a3627270b7bd683"
         type: string
-      clang_gh_tag:
-        description: "Tag rilis Neebe3289/aosp-clang untuk toolchain (mis. clang-24.0.1-17033917). KOSONG = rilis terbaru yang tag-nya diawali 'clang-24' (AOSP Clang r639965 / 24.0.1)."
-        default: ""
-        required: false
-        type: string
       lto_mode:
         description: "Mode LTO. full (default, resep tree: Full LTO + Polly; jika ditolak Kconfig otomatis coba ThinLTO lalu tanpa LTO + diagnosis di log). thin = ThinLTO. none = tanpa LTO."
         type: choice
@@ -151,16 +146,16 @@ env:
   # dan ditulis ke GITHUB_ENV (contoh: -San-Kernel-Revenant-R1.1.108-xKaizen). Nilai awal ini hanya cadangan.
   KERNEL_LOCALVERSION: "-${{ inputs.kernel_name }}"
 
-  # --- Toolchain: AOSP Clang r639965 = clang 24.0.1 (sama dengan build kernel asli Starlight st21; mengenal -Wno-default-const-init-unsafe) ---
+  # --- Toolchain: AOSP Clang r639965 = clang 24.0.1 (sama dengan kernel asli: "Android (17033917, based on r639965) clang version 24.0.1"; mengenal -Wno-default-const-init-unsafe) ---
   # CLANG_REV      : nama folder prebuilt di repo prebuilts/clang/host/linux-x86.
   # CLANG_BRANCHES : branch yang dicoba berurutan sampai folder CLANG_REV ditemukan.
   CLANG_REV: "clang-r639965"
   CLANG_BRANCHES: "main android16-release"
-  # Sumber UTAMA: rilis GitHub Neebe3289/aosp-clang (hasil build AOSP Clang 24.0.1 = r639965; folder-nya kemungkinan TIDAK ada di repo googlesource).
-  # CLANG_GH_TAG kosong = rilis terbaru yang tag-nya diawali CLANG_GH_TAG_PREFIX. Isi tag (mis. clang-24.0.1-17033917, sesuaikan dengan nama rilis yang ada) untuk dikunci, atau pakai input clang_gh_tag.
+  # Sumber UTAMA: rilis GitHub Neebe3289/aosp-clang (hasil build AOSP Clang 24.0.1 = r639965, folder-nya mungkin belum ada di repo googlesource).
+  # CLANG_GH_TAG kosong = rilis terbaru yang tag-nya diawali CLANG_GH_TAG_PREFIX. Isi tag (mis. clang-24.0.1-17033917) untuk dikunci.
   CLANG_GH_REPO: "Neebe3289/aosp-clang"
   CLANG_GH_TAG_PREFIX: "clang-24"
-  CLANG_GH_TAG: ${{ inputs.clang_gh_tag }}
+  CLANG_GH_TAG: ""
 
   # --- LTO + Polly (Polly hanya aktif bila toolchain mendukung) ---
   # Hanya diaktifkan bila simbol Kconfig / flag compiler-nya didukung tree & toolchain; sisanya dilewati dengan peringatan di log.
@@ -955,11 +950,17 @@ jobs:
           grep -E '^\+#define SUSFS_VERSION' "$P" || echo "::warning::patch tidak memuat SUSFS_VERSION"
           # Hunk newuname() di kernel/sys.c (SPOOF_UNAME) dikeluarkan dari patch dan dipasang lewat jangkar kode di bawah.
           # Konteks hunk itu berubah setiap tip CIP bergerak, itu penyebab "patch failed: kernel/sys.c" -> fallback fuzz 3.
-          python3 - "$P" /tmp/susfs-nosys.patch <<'PYSTRIP'
+          # Berkas scripts/kallsyms.c (fitur KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS) juga dikeluarkan dari patch: konteksnya mengikuti
+          # kallsyms.c kernel referensi Jack (tanpa "static"/--absolute-percpu, tanpa is_ignored_symbol), tidak cocok dengan 4.19.325+
+          # dan fuzz 3 menaruh hunk di tempat salah. Daftar simbol diambil dari patch lalu dipasang lewat jangkar (lihat langkah PYKALL).
+          python3 - "$P" /tmp/susfs-nosys.patch /tmp/susfs-kallsyms.section <<'PYSTRIP'
           import re, sys
           src = open(sys.argv[1], encoding="utf-8", errors="surrogateescape").read()
-          out, removed = [], 0
+          out, removed, kall = [], 0, None
           for sec in re.split(r"(?m)^(?=diff --git )", src):
+              if sec.startswith("diff --git a/scripts/kallsyms.c "):
+                  kall = sec
+                  continue
               if sec.startswith("diff --git a/kernel/sys.c "):
                   hs = re.split(r"(?m)^(?=@@ )", sec)
                   keep = [hs[0]]
@@ -973,8 +974,12 @@ jobs:
           if removed != 1:
               print("::error::hunk newuname() tidak ditemukan tepat satu kali di patch SUSFS (ditemukan %d)" % removed)
               sys.exit(1)
+          if kall is None:
+              print("::error::bagian scripts/kallsyms.c tidak ada di patch SUSFS (patch berubah, sesuaikan langkah ini)")
+              sys.exit(1)
           open(sys.argv[2], "w", encoding="utf-8", errors="surrogateescape").write("".join(out))
-          print("hunk newuname() kernel/sys.c dikeluarkan dari patch (dipasang lewat jangkar)")
+          open(sys.argv[3], "w", encoding="utf-8", errors="surrogateescape").write(kall)
+          print("hunk newuname() kernel/sys.c dan berkas scripts/kallsyms.c dikeluarkan dari patch (dipasang lewat jangkar)")
           PYSTRIP
           P=/tmp/susfs-nosys.patch
           if git apply --check "$P" 2>/tmp/susfs-check.err; then
@@ -1073,6 +1078,77 @@ jobs:
             fi
             grep -E 'fuzz|offset' /tmp/susfs-patch.log | head -20 || true
           fi
+          # Pasang HIDE_KSU_SUSFS_SYMBOLS di scripts/kallsyms.c lewat jangkar (tidak tergantung nomor baris/konteks/versi kallsyms.c).
+          python3 - /tmp/susfs-kallsyms.section <<'PYKALL'
+          import re, sys
+          p = "scripts/kallsyms.c"
+          s = open(p, encoding="utf-8", errors="surrogateescape").read()
+          sec = open(sys.argv[1], encoding="utf-8", errors="surrogateescape").read()
+          if "ksu_susfs_symbol_hide" in s:
+              print("scripts/kallsyms.c: sudah ter-patch"); sys.exit(0)
+          def die(msg):
+              print("::error::" + msg)
+              print("== scripts/kallsyms.c (baris usage/symbol_valid/main) ==")
+              for i, l in enumerate(s.split("\n"), 1):
+                  if re.search(r"usage|symbol_valid|all_symbols|base-relative|sym_name", l):
+                      print("%d: %s" % (i, l))
+              sys.exit(1)
+          # 1) daftar prefix simbol dari patch (baris '+' di dalam ksu_susfs_prefixes[])
+          lines = [l[1:] for l in sec.split("\n") if l.startswith("+") and not l.startswith("+++")]
+          try:
+              a = next(i for i, l in enumerate(lines) if "ksu_susfs_prefixes[]" in l)
+              b = next(i for i in range(a, len(lines)) if lines[i].strip() == "};")
+          except StopIteration:
+              die("daftar ksu_susfs_prefixes[] tidak ditemukan di patch SUSFS")
+          arr = "\n".join(lines[a - 1 if a > 0 and lines[a - 1].lstrip().startswith("/*") else a:b + 1]) + "\n\n"
+          if arr.count('"') < 20:
+              die("daftar ksu_susfs_prefixes[] terlalu pendek (patch berubah?)")
+          # 2) variabel + teks usage
+          m = re.search(r"^static void usage\(void\)", s, re.M)
+          if not m:
+              die("usage() tidak ditemukan di scripts/kallsyms.c")
+          s = s[:m.start()] + "static int ksu_susfs_symbol_hide;\n\n" + s[m.start():]
+          m = re.search(r"^static void usage\(void\).*?^\}", s, re.M | re.S)
+          if "[--base-relative]" not in m.group(0):
+              die("teks usage() tidak memuat [--base-relative]")
+          u = m.group(0).replace("[--base-relative]", "[--base-relative] [--ksu-susfs-symbol-hide]", 1)
+          s = s[:m.start()] + u + s[m.end():]
+          # 3) symbol_valid(): array di awal fungsi, pengecekan sebelum 'return 1;' terakhir
+          m = re.search(r"^static int symbol_valid\([^)]*\)\s*\n\{\n", s, re.M)
+          if not m:
+              die("symbol_valid() tidak ditemukan di scripts/kallsyms.c")
+          end = s.find("\n}\n", m.end())
+          body = s[m.end():end + 1]
+          dm = re.search(r"\b(\w+)\s*=\s*sym_name\(s\)\s*;", body)
+          if dm:
+              nm = dm.group(1)
+          elif re.search(r"\bsym_name\s*=", body) or re.search(r"char\s*\*\s*sym_name\b", body):
+              nm = "sym_name"
+          else:
+              nm = "sym_name(s)"
+          r = list(re.finditer(r"^\treturn 1;\n", body, re.M))
+          if not r:
+              die("'return 1;' terakhir di symbol_valid() tidak ditemukan")
+          r = r[-1]
+          chk = ("\tif (ksu_susfs_symbol_hide) {\n"
+                 "\t\tconst char * const *p;\n\n"
+                 "\t\tfor (p = ksu_susfs_prefixes; *p; p++)\n"
+                 "\t\t\tif (!strcmp(" + nm + ", *p))\n"
+                 "\t\t\t\treturn 0;\n"
+                 "\t}\n\n")
+          body = body[:r.start()] + chk + body[r.start():]
+          s = s[:m.end()] + arr + body + s[end + 1:]
+          # 4) opsi di main()
+          om = re.search(r'^([ \t]*)if\s*\(\s*strcmp\(argv\[i\],\s*"--all-symbols"\)\s*==\s*0\s*\)\s*\n[ \t]*all_symbols\s*=\s*1;\n', s, re.M)
+          if not om:
+              die("parser opsi --all-symbols di main() tidak ditemukan")
+          ind = om.group(1)
+          s = s[:om.end()] + ind + 'else if (strcmp(argv[i], "--ksu-susfs-symbol-hide") == 0)\n' + ind + "\tksu_susfs_symbol_hide = 1;\n" + s[om.end():]
+          open(p, "w", encoding="utf-8", errors="surrogateescape").write(s)
+          print("scripts/kallsyms.c: HIDE_KSU_SUSFS_SYMBOLS dipasang lewat jangkar (nama simbol: %s, %d entri)" % (nm, arr.count(chr(34)) // 2))
+          PYKALL
+          gcc -fsyntax-only -Wall -Wno-unused-function scripts/kallsyms.c || { echo "::error::scripts/kallsyms.c tidak bisa dikompilasi setelah dipatch"; exit 1; }
+          grep -q -- '--ksu-susfs-symbol-hide' scripts/link-vmlinux.sh || echo "::warning::scripts/link-vmlinux.sh tidak meneruskan --ksu-susfs-symbol-hide ke kallsyms (opsi HIDE_KSU_SUSFS_SYMBOLS tidak efektif)"
           # Pasang hook SPOOF_UNAME di newuname() (kernel/sys.c) lewat jangkar, tidak tergantung nomor baris/konteks.
           python3 - <<'PYUNAME'
           import re, sys
@@ -1231,7 +1307,7 @@ jobs:
             else
               REL="$(jq -c --arg p "$CLANG_GH_TAG_PREFIX" '[.[]|select((.tag_name|startswith($p)) and (.draft|not))][0]' /tmp/rels.json)"
             fi
-            [ -n "$REL" ] && [ "$REL" != null ] || { echo "rilis tidak ditemukan (tag='${CLANG_GH_TAG}' prefix='${CLANG_GH_TAG_PREFIX}'). Tag yang ada di ${CLANG_GH_REPO}:"; jq -r '.[].tag_name' /tmp/rels.json | head -15; return 1; }
+            [ -n "$REL" ] && [ "$REL" != null ] || { echo "rilis tidak ditemukan (tag='${CLANG_GH_TAG}' prefix='${CLANG_GH_TAG_PREFIX}')"; return 1; }
             TAG="$(echo "$REL" | jq -r .tag_name)"
             echo "Rilis dipilih: $TAG"; echo "$REL" | jq -r '.assets[]|"  aset: \(.name) (\(.size) byte)"'
             URL="$(echo "$REL" | jq -r '[.assets[]|select(.name|test("\\.(tar\\.(gz|xz|zst|bz2)|tgz|zip)$"))|select(.name|test("sha|sig|md5";"i")|not)][0].browser_download_url')"
@@ -1291,7 +1367,7 @@ jobs:
           echo "$GITHUB_WORKSPACE/clang/bin" >> "$GITHUB_PATH"
           "$GITHUB_WORKSPACE/clang/bin/clang" --version | sed -n '1p'
           "$GITHUB_WORKSPACE/clang/bin/ld.lld" --version | sed -n '1p'
-          # Kernel asli (Starlight st21): "Android (17033917, based on r639965) clang version 24.0.1"
+          # Kernel asli: "Android (17033917, based on r639965) clang version 24.0.1"
           "$GITHUB_WORKSPACE/clang/bin/clang" --version | sed -n '1p' | grep -q 'r639965' \
             || echo "::warning::versi clang bukan r639965 (cek baris versi di atas)"
 
