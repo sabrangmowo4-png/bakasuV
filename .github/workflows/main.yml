@@ -21,7 +21,8 @@ name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple
 #               Hunk newuname() (kernel/sys.c) dan scripts/kallsyms.c (HIDE_KSU_SUSFS_SYMBOLS) dipasang lewat jangkar kode.
 #               Sisi-KernelSU SUSFS = bawaan BakaSU.
 # Reflex + SSG : cherry-pick dari Maya Kernel (env REFLEX_SSG_*). Default governor/scheduler tidak diubah.
-# DroidSpaces  : 85 opsi CONFIG dari droidspaces.config (env DROIDSPACES_ENABLE), diverifikasi di .config akhir.
+# DroidSpaces  : opsi CONFIG dari droidspaces.config (env DROIDSPACES_ENABLE), diverifikasi di .config akhir. MEMCG/MEMCG_SWAP dilewati pada mode
+#               Simple LMK (default) karena bentrok; nyalakan input enable_memcg_psi bila butuh batas memori container.
 # Perbaikan    : fix_restore_cgroup_file_prefix_handling (cgroup noprefix) + fix_kernel_panic_in_xt_qtaguid, dipasang lewat jangkar.
 # fgetpriority : modul uid-filter aerath-stuff/fgetpriority, BUILT-IN. NoMount: v2.3.1 built-in (modul di perangkat harus v2.3.1).
 # Kernel base  : source tree di-merge dengan upstream CIP (linux-4.19.y-cip) SEBELUM patch lain, lalu bump localversion-st dan cherry-pick Maya.
@@ -3423,6 +3424,13 @@ jobs:
           CONFIG_NETFILTER_NETLINK_LOG=y
           CONFIG_NETFILTER_XT_TARGET_NFLOG=y
           DSCFG
+            # MEMCG bentrok dengan Android Simple LMK (Kconfig: ANDROID_SIMPLE_LMK depends on !MEMCG). Pada mode Simple LMK
+            # (enable_memcg_psi=false, default) opsi MEMCG dari DroidSpaces dilewati; batas memori container (--memory) jadi tidak tersedia.
+            # Untuk memakainya: jalankan workflow dengan enable_memcg_psi=true (Simple LMK otomatis mati).
+            if [ "$ENABLE_MEMCG_PSI" != "true" ]; then
+              sed -i -E '/^CONFIG_MEMCG(_SWAP)?=/d' /tmp/droidspaces.config
+              echo "::notice::DroidSpaces: CONFIG_MEMCG/MEMCG_SWAP dilewati (bentrok dengan Simple LMK). Nyalakan input enable_memcg_psi untuk batas memori container."
+            fi
             while IFS== read -r k v; do
               if [ "$v" = "y" ]; then scripts/config --file out/.config -e "${k#CONFIG_}"
               else scripts/config --file out/.config -d "${k#CONFIG_}"; fi
@@ -3454,7 +3462,7 @@ jobs:
               if [ "$v" = "y" ]; then grep -q "^$k=y" out/.config || echo "  $k"
               else ! grep -q "^$k=y" out/.config || echo "  $k masih aktif"; fi
             done < /tmp/droidspaces.config
-            for o in SYSVIPC POSIX_MQUEUE PID_NS IPC_NS NET_NS USER_NS DEVTMPFS VETH BRIDGE OVERLAY_FS CGROUP_DEVICE CGROUP_PIDS MEMCG; do
+            for o in SYSVIPC POSIX_MQUEUE PID_NS IPC_NS NET_NS USER_NS DEVTMPFS VETH BRIDGE OVERLAY_FS CGROUP_DEVICE CGROUP_PIDS; do
               grep -q "^CONFIG_${o}=y" out/.config || { echo "::error::CONFIG_${o} (DroidSpaces) tidak aktif"; exit 1; }
             done
           fi
