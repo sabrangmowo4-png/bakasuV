@@ -1,53 +1,39 @@
-name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP
+name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple
 
-# Simpan file ini di: .github/workflows/bakasu.yml
-# Jalankan dari tab Actions -> "Whyred Kernel 4.19 - BakaSU + NoMount + CIP" -> Run workflow
+# Simpan file ini di: .github/workflows/bakasu-whyred.yml
+# Jalankan dari tab Actions -> "Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple" -> Run workflow
 #
+# WHYRED (Redmi Note 5 Pro, SDM660). Dibuat dari workflow lavender BakaSU 35308: seluruh langkah IDENTIK (sumber, CIP, Maya,
+# BakaSU auto-pin sesuai versionCode, SUSFS Jack v2.4.0, NoMount v2.3.1, fgetpriority, BBR, BORE, Maple, Reflex, Samsung SSG, clang 24.0.1).
+# Yang berbeda hanya: defconfig (vendor/whyred-perf_defconfig), LTO default full (resep whyred), packaging AnyKernel3 whyred
+# (block boot + devicecheck), nama zip/release, ditambah dua hal khusus whyred: opsi DroidSpaces dan perbaikan cgroup noprefix + xt_qtaguid.
+#
+# Nama kernel : suffix "かいぜん" (uname -r = CONFIG_LOCALVERSION defconfig + "-かいぜん"); nama file zip memakai romaji "Kaizen".
 # Metode root : BakaSU (Baka-SU/BakaSU) built-in (CONFIG_KSU=y), mode "SUSFS Inline Hook". Manager: APK com.resukisu.resukisu
-#               v4.2.0-rc3 (versionCode 35307), sertifikat "ReSukiSU" size 0x377 sha256 d3469712... (cocok dengan APK
-#               BakaSU_v4_2_0-rc3_35307-arm64-v8a-release.apk; sertifikat APK 35307 sudah diverifikasi sama dengan 35285-35300).
-#               ksu_ref default = dca70aefe5dc (run Actions 48304846502, "ksud: provide busybox unzip fallback for AnyKernel3 flashing (#703)"; manager 35307).
-#               Sebelumnya: 903493e7c81f (35300, #692), 8f80c06 (35294, #688), 44011d7 (35293), 6a9851e06ef5 (35292).
-#               Riwayat sejak 57b2db6 (35285): cac1e79 (35286, terjemahan) -> 4ca505a (35287, "kernel: re-add fallback for
-#               is_original_xxx failed" = perbaikan SELinux selinux_hide) -> 361fff8 (35288, Cargo.lock ksuinit) -> 99ff0a2 (35289,
-#               tautan Telegram) -> fa6fa4d (35290, terjemahan manager #678) -> fad39fb (35291, dependensi ksud #631)
-#               -> 6a9851e (35292, KERNEL: kernel/selinux/sepolicy.c +19 baris, mengekspos ksu_advance_original_types() untuk modul
-#               kernel lain, mis. YukiZygisk; tanpa fungsi ini panggilan mereka gagal dan perbaikan side-channel selinux_hide tidak bekerja).
-#               Perubahan kode kernel/SELinux: 35287 dan 35292. Gerbang di Setup BakaSU memastikan KEDUANYA ikut.
-#               Perbaikan SELinux sebelumnya (de80463b "fix regression of more than one sid target one context", fix "detection point
-#               caused by susfs skip commits") sudah ada di riwayat. Gerbang di Setup BakaSU memastikan SEMUA perbaikan itu ikut.
-#               Kosongkan ksu_ref untuk memakai ujung branch terbaru.
-#               Versi driver: angka KSU_VERSION dipaksa = versionCode manager (ksu_version_code = 35307) lewat variabel make
-#               (KSU_VERSION=35307) TANPA mengubah/commit apa pun di KernelSU/. Nama versi driver = v4.2.0-rc3-<hash upstream 8 huruf>,
-#               repo KernelSU/ tidak pernah dirty. Langkah "Verifikasi versi" menggagalkan build bila angka/nama/kebersihan tidak cocok.
-# SUSFS       : v2.4.0, SEMUA patch dari JackA1ltman/NonGKI_Kernel_Build_2nd (tertanam di file ini):
-#               (1) Patches/Patch/susfs_patch_to_4.19.patch @ 2ed177cd + revisi berikutnya (penanda inode AS_FLAGS_* kembali ke i_mapping->flags,
-#                   null-check i_mapping sdcardfs) = sisi kernel SUSFS (di-rebase ke tree CIP+Maya, hunk newuname() lewat jangkar;
-#                   termasuk perbaikan terbaru Jack: sdcardfs sus_path, kstat disederhanakan, kfree avc.c, susfs_def.h);
-#                   Revisi terakhir (patch Jack 'susfs_patch_to_4.19 (9)', sha256 asli 7d99f169...; sebelumnya (8) 2b8993e6...): kernel/kallsyms.c TIDAK lagi dipatch (dihapus);
-#                   penyembunyian simbol kini saat build via scripts/kallsyms.c (opsi --ksu-susfs-symbol-hide) + scripts/link-vmlinux.sh; fs/susfs.c: hash av_rule
-#                   baru (SUS_AVD_ALLOWED_HLIST 2^16), type_value ikut dicocokkan; perubahan dari (8): fs/namei.c (path_openat: alloc_empty_file
-#                   baru untuk open_redirect; vfs_readlink: cek res != -ENOENT), fs/notify/fdinfo.c (IS_ERR_OR_NULL(dpath)), fs/susfs.c (kmalloc
-#                   NOWARN/NORETRY + vzalloc, readlink_copy di open_redirect), include/linux/susfs_def.h (tanpa guard LINUX_VERSION_CODE).
-#                   Selisih lain hanya konteks hunk (rebase ke tree CIP+Maya; hunk vfs_kern_mount tetap diadaptasi ke fc->source).
-#               (2) Patches/susfs_inline_hook_patches.sh    = hook inline ksu_handle_* di sys.c, exec.c, open.c, read_write.c,
-#                   stat.c, reboot.c, input.c yang DIPERIKSA BakaSU saat kompilasi (tanpa ini: "You lost ksu_handle_setresuid hook").
-#               Sisi-KernelSU SUSFS = bawaan BakaSU (opsi Kconfig, sucompat, selinux_hide). Patch 10 (tiann) dan patch 11
-#               (yapixel/xxKSU) TIDAK dipakai lagi.
-# fgetpriority: modul uid-filter aerath-stuff/fgetpriority, di-compile BUILT-IN (drivers/fgetpriority, bool), input enable_fgetpriority.
-# NoMount     : v2.3.1 (maxsteeel/nomount) built-in (CONFIG_NOMOUNT=y) lewat setup.sh resmi dari tag. Modul metamodule di perangkat
-#               harus ikut v2.3.1 (driver dan modul dirilis berpasangan).
-# Kernel base : source tree di-merge dengan upstream CIP (linux-4.19.y-cip) SEBELUM patch lain (input merge_cip, default aktif),
-#               lalu bump localversion-st dan cherry-pick 3 commit Maya Kernel.
-# Toolchain   : AOSP Clang r639965 (clang 24.0.1). LTO mengikuti input lto_mode (default full, fallback otomatis).
-# Tree source TIDAK boleh membawa root/SUSFS bawaan: workflow berhenti jika terdeteksi.
+#               v4.2.0-rc3 (versionCode 35308), sertifikat "ReSukiSU" size 0x377 sha256 d3469712...
+#               ksu_ref default = KOSONG: workflow memilih sendiri commit BakaSU yang versionCode-nya = ksu_version_code
+#               (35292 + jumlah commit sejak baseline 6a9851e), diverifikasi dengan hitungan commit; bila tidak ketemu, pakai ujung
+#               branch + peringatan. Gerbang SELinux (fix detection point, fallback is_original, ksu_advance_original_types) tetap aktif.
+#               Versi driver: angka KSU_VERSION dipaksa = versionCode manager lewat variabel make, TANPA mengubah/commit apa pun di KernelSU/.
+# SUSFS       : v2.4.0, patch Jack "susfs_patch_to_4.19 (11)" (file yang Anda kirim) tertanam di file ini (tar.xz + base64) bersama skrip hook
+#               inline susfs_inline_hook_patches.sh. Baris tambah/hapus patch tertanam = patch (11) apa adanya (sudah dicocokkan baris per baris),
+#               hanya konteks hunk yang di-rebase ke tree CIP+Maya dan argumen vfsmnt di fs/namespace.c yang diadaptasi ke fc->source.
+#               Hunk newuname() (kernel/sys.c) dan scripts/kallsyms.c (HIDE_KSU_SUSFS_SYMBOLS) dipasang lewat jangkar kode.
+#               Sisi-KernelSU SUSFS = bawaan BakaSU.
+# Reflex + SSG : cherry-pick dari Maya Kernel (env REFLEX_SSG_*). Default governor/scheduler tidak diubah.
+# DroidSpaces  : 85 opsi CONFIG dari droidspaces.config (env DROIDSPACES_ENABLE), diverifikasi di .config akhir.
+# Perbaikan    : fix_restore_cgroup_file_prefix_handling (cgroup noprefix) + fix_kernel_panic_in_xt_qtaguid, dipasang lewat jangkar.
+# fgetpriority : modul uid-filter aerath-stuff/fgetpriority, BUILT-IN. NoMount: v2.3.1 built-in (modul di perangkat harus v2.3.1).
+# Kernel base  : source tree di-merge dengan upstream CIP (linux-4.19.y-cip) SEBELUM patch lain, lalu bump localversion-st dan cherry-pick Maya.
+# Toolchain    : AOSP Clang r639965 (clang 24.0.1). LTO mengikuti input lto_mode (default full, fallback otomatis).
+# Maple I/O    : scheduler blk-mq "maple" (block/maple-iosched.c, tertanam), built-in, default.
 
 on:
   workflow_dispatch:
     inputs:
       ksu_ref:
-        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). Default = dca70aefe5dc (run Actions 48304846502, 'ksud: provide busybox unzip fallback for AnyKernel3 flashing (#703)'; manager v4.2.0-rc3 / 35307). Memuat semua fix SELinux sebelumnya (2b558ca5, 4ca505a, 6a9851e). KOSONG = commit terbaru branch bawaan."
-        default: "dca70aefe5dc"
+        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). KOSONG (default) = otomatis pilih commit yang versionCode-nya sama dengan ksu_version_code (35308); bila tidak ditemukan, memakai ujung branch dengan peringatan. Isi hash untuk memaksa commit tertentu."
+        default: ""
         required: false
         type: string
       ksu_require_selinux_fix:
@@ -59,8 +45,8 @@ on:
         type: boolean
         default: true
       ksu_version_code:
-        description: "versionCode manager BakaSU yang dipakai. Default 35307 = APK BakaSU_v4_2_0-rc3_35307."
-        default: "35307"
+        description: "versionCode manager BakaSU yang dipakai. Default 35308 = APK BakaSU_v4_2_0-rc3_35308."
+        default: "35308"
         required: false
         type: string
       kernel_repo:
@@ -84,6 +70,11 @@ on:
         description: "Cherry-pick 3 commit Maya Kernel (anythinganywantanywere/android_kernel_xiaomi_sdm660_419: 93669a2, 7058745, 76f94db) ke tree, sesudah merge CIP. Konflik = build berhenti dengan daftar file konflik."
         type: boolean
         default: true
+      maya_extra_commits:
+        description: "Commit Maya Kernel TAMBAHAN, dipisah spasi, mis. Reflex governor dan LZO-RLE. Format: hash atau hash:SIMBOL (SIMBOL = CONFIG tanpa awalan CONFIG_ yang dibawa commit itu dan harus aktif, mis. abc1234:CPU_FREQ_GOV_REFLEX). Diambil dengan cherry-pick yang sama dengan 3 commit bawaan. Kosong = tidak ada tambahan."
+        default: ""
+        required: false
+        type: string
       kernel_branch:
         description: "Branch source kernel. Default 'back' = branch dengan dukungan dynamic/retrofit partition (harus bersih dari root/SUSFS bawaan)"
         default: "back"
@@ -93,8 +84,8 @@ on:
         default: "vendor/whyred-perf_defconfig"
         required: true
       kernel_name:
-        description: "Suffix nama kernel. Ditambahkan ke CONFIG_LOCALVERSION defconfig (mis. -San-Kernel-Revenant-R1.1.108-xKaizen), juga dipakai untuk nama zip & AnyKernel."
-        default: "xKaizen"
+        description: "Suffix nama kernel. Ditambahkan ke CONFIG_LOCALVERSION defconfig (mis. -San-Kernel-Aegis-R1.1.108-かいぜん), juga dipakai untuk nama zip & AnyKernel."
+        default: "かいぜん"
         required: true
       enable_nomount:
         description: "Pasang NoMount v2.3.1 (built-in). Matikan untuk build pembanding tanpa NoMount."
@@ -117,7 +108,7 @@ on:
         default: "be4ea47fa651c80a068e477d5a3627270b7bd683"
         type: string
       lto_mode:
-        description: "Mode LTO. full (default, resep tree: Full LTO + Polly; jika ditolak Kconfig otomatis coba ThinLTO lalu tanpa LTO + diagnosis di log). thin = ThinLTO. none = tanpa LTO."
+        description: "Mode LTO. full (default, resep whyred: Full LTO + Polly; jika ditolak Kconfig otomatis coba ThinLTO lalu tanpa LTO + diagnosis di log). thin = ThinLTO. none = tanpa LTO."
         type: choice
         options: [full, thin, none]
         default: full
@@ -129,6 +120,18 @@ on:
         description: "Matikan panic otomatis bawaan kernel (PANIC_ON_OOPS, PANIC_TIMEOUT, softlockup/hung-task/hardlockup panic). Dengan ini aplikasi tweak (mis. LSpeed > Kernel panic) tidak lagi membaca kernel sebagai 'panic menyala' setelah reboot. Matikan input ini bila ingin kernel tetap panic/reboot sendiri saat oops (untuk debug, ramoops)."
         type: boolean
         default: false
+      enable_bbr:
+        description: "Aktifkan TCP BBR (built-in) + fq qdisc dan jadikan congestion control default. Build berhenti bila BBR ditolak Kconfig."
+        type: boolean
+        default: true
+      enable_bore:
+        description: "Pastikan scheduler BORE aktif (CONFIG_SCHED_BORE bila ada di Kconfig tree) dan diverifikasi di .config. Build berhenti bila source tidak membawa BORE."
+        type: boolean
+        default: true
+      enable_maple:
+        description: "Porting Maple I/O scheduler (blk-mq) sebagai CONFIG_IOSCHED_MAPLE built-in. Build berhenti bila tidak cocok dengan API block layer tree."
+        type: boolean
+        default: true
       release:
         description: "Upload zip ke GitHub Release?"
         type: boolean
@@ -143,7 +146,7 @@ env:
   SUBARCH: arm64
 
   # Nama kernel (uname -r) = CONFIG_LOCALVERSION defconfig + "-<kernel_name>"; nilai akhir dihitung di langkah build
-  # dan ditulis ke GITHUB_ENV (contoh: -San-Kernel-Revenant-R1.1.108-xKaizen). Nilai awal ini hanya cadangan.
+  # dan ditulis ke GITHUB_ENV (contoh: -San-Kernel-Aegis-R1.1.108-かいぜん). Nilai awal ini hanya cadangan.
   KERNEL_LOCALVERSION: "-${{ inputs.kernel_name }}"
 
   # --- Toolchain: AOSP Clang r639965 = clang 24.0.1 (sama dengan kernel asli: "Android (17033917, based on r639965) clang version 24.0.1"; mengenal -Wno-default-const-init-unsafe) ---
@@ -173,12 +176,16 @@ env:
   KSU_SELINUX_COMPAT_SUBJECT: "add ksu_advance_original_types compat layer"
   KSU_HOOK_MODE: susfs_inline
   KSU_SYNC_VERSION: ${{ inputs.ksu_sync_version == false && 'false' || 'true' }}
-  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35307' }}
-  # Identitas manager BakaSU v4.2.0-rc3 versionCode 35307 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU; sama dengan APK 35292-35300)
+  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35308' }}
+  # Identitas manager BakaSU v4.2.0-rc3 versionCode 35308 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU size 0x377 sha256 d3469712...; sama dengan APK 35292-35307)
   KSU_MANAGER_PKG: com.resukisu.resukisu
   KSU_MANAGER_CERT_SIZE: "0x377"
   KSU_MANAGER_CERT_SHA256: "d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
   ENABLE_MEMCG_PSI: ${{ inputs.enable_memcg_psi == true && 'true' || 'false' }}
+  BBR_ENABLE: ${{ inputs.enable_bbr == false && 'false' || 'true' }}
+  BORE_ENABLE: ${{ inputs.enable_bore == false && 'false' || 'true' }}
+  MAPLE_ENABLE: ${{ inputs.enable_maple == false && 'false' || 'true' }}
+  MAPLE_DEFAULT: 'true'
 
   # --- Upstream CIP (merge ke tree sebelum patch lain) ---
   CIP_MERGE: ${{ inputs.merge_cip == false && 'false' || 'true' }}
@@ -199,7 +206,19 @@ env:
   # --- Commit Maya Kernel (di-cherry-pick sesudah merge CIP; urutan otomatis menurut tanggal commit) ---
   MAYA_MERGE: ${{ inputs.merge_maya == false && 'false' || 'true' }}
   MAYA_REPO: https://github.com/anythinganywantanywere/android_kernel_xiaomi_sdm660_419
-  MAYA_COMMITS: "93669a2a3dedcc238eae8085b90bddcd470e43c2 7058745cc9e1fa8b4f7d5afce748bda2c10c006e 76f94db92c4d0bd067934fa5c252049b14d9f324"
+  MAYA_COMMITS_BASE: "93669a2a3dedcc238eae8085b90bddcd470e43c2 7058745cc9e1fa8b4f7d5afce748bda2c10c006e 76f94db92c4d0bd067934fa5c252049b14d9f324"
+  MAYA_EXTRA_COMMITS: ${{ inputs.maya_extra_commits }}
+  # Opsi CONFIG dari commit Maya yang HARUS ikut ke defconfig target (commit Maya hanya mengubah whyred-perf_defconfig)
+  MAYA_SYNC_SYMS_BASE: "CRYPTO_LZ4KD CRYPTO_LZ4KDR"
+
+  # --- Reflex governor + Samsung SSG (backport dari Maya, untuk whyred) ---
+  REFLEX_SSG_ENABLE: 'true'
+  # --- DroidSpaces (opsi kernel dari droidspaces.config) ---
+  DROIDSPACES_ENABLE: 'true'
+  MAYA_REF_BRANCH: back
+  MAYA_SSG_REF: 88096a2594660c2b0e265215d8a46403073b1421
+  # Kosong = commit dicari otomatis. Isi hash (dipisah spasi) untuk menentukan sendiri.
+  REFLEX_SSG_COMMITS: "745819666e08ce39573393543e771ac81bc31bce 6f095febed1f3f3038c317fb3256137798a78ab2"
 
   # --- NoMount (built-in, di-pin ke tag rilis v2.3.1) ---
   NOMOUNT_TAG: v2.3.1
@@ -438,6 +457,21 @@ jobs:
         run: |
           set -eo pipefail
           git config user.name "ci"; git config user.email "ci@local"
+          # Gabungkan commit/simbol bawaan + tambahan; validasi: hanya hash hex 7-40 dan nama simbol CONFIG biasa
+          MAYA_COMMITS="$MAYA_COMMITS_BASE"
+          MAYA_SYNC_SYMS="$MAYA_SYNC_SYMS_BASE"
+          for X in $MAYA_EXTRA_COMMITS; do
+            H="${X%%:*}"; SYM=""
+            [ "$H" != "$X" ] && SYM="${X#*:}"
+            [[ "$H" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "::error::maya_extra_commits: '$H' bukan hash commit (7-40 karakter hex)"; exit 1; }
+            MAYA_COMMITS="$MAYA_COMMITS $H"
+            if [ -n "$SYM" ]; then
+              [[ "$SYM" =~ ^[A-Z0-9_]+$ ]] || { echo "::error::maya_extra_commits: '$SYM' bukan nama simbol CONFIG yang valid"; exit 1; }
+              MAYA_SYNC_SYMS="$MAYA_SYNC_SYMS $SYM"
+            fi
+          done
+          echo "MAYA_COMMITS=$MAYA_COMMITS" >> "$GITHUB_ENV"
+          echo "MAYA_SYNC_SYMS=$MAYA_SYNC_SYMS" >> "$GITHUB_ENV"
           git remote remove maya 2>/dev/null || true
           git remote add maya "$MAYA_REPO"
           # PENTING: ketiga commit di-fetch SEKALIGUS. Jika di-fetch satu per satu dengan --depth=2,
@@ -496,11 +530,158 @@ jobs:
               exit 1
             fi
           done
+          # PERBAIKAN: commit Maya (mis. zram lz4kd 7058745c) hanya mengubah defconfig whyred. Terapkan opsi
+          # yang diperlukan ke defconfig target (whyred) supaya benar-benar aktif di build ini.
+          TARGET_DC="arch/arm64/configs/${{ inputs.defconfig }}"
+          [ -f "$TARGET_DC" ] || { echo "::error::defconfig target $TARGET_DC tidak ada"; exit 1; }
+          SYNCED=0
+          for SYM in $MAYA_SYNC_SYMS; do
+            # Simbol harus ada di Kconfig (dibawa commit Maya); kalau tidak, olddefconfig akan membuangnya diam-diam
+            git grep -qE "^config ${SYM}\$" -- '*Kconfig*' \
+              || { echo "::error::CONFIG_${SYM} tidak ada di Kconfig tree (commit Maya yang membawanya tidak ikut)"; exit 1; }
+            if ! grep -qx "CONFIG_${SYM}=y" "$TARGET_DC"; then
+              sed -i -E "/^(# )?CONFIG_${SYM}([= ]|$)/d" "$TARGET_DC"
+              echo "CONFIG_${SYM}=y" >> "$TARGET_DC"
+              echo "  ditambahkan ke $TARGET_DC: CONFIG_${SYM}=y"; SYNCED=1
+            fi
+          done
+          if [ "$SYNCED" = 1 ]; then
+            git add -- "$TARGET_DC"
+            git commit -q -m "defconfig: enable Maya zram lz4kd/lz4kdr for ${{ inputs.defconfig }}"
+          fi
+
           # Penanda konflik baru tidak boleh tersisa
           MARK="$(git diff "$PRE_MAYA" HEAD 2>/dev/null | grep -E '^\+(<<<<<<<|>>>>>>>) ' | head -5 || true)"
           [ -z "$MARK" ] || { echo "$MARK"; echo "::error::Penanda konflik tertinggal"; exit 1; }
           echo "::notice::Commit Maya Kernel terintegrasi"
           git log --oneline -5
+
+      - name: Backport Reflex governor + Samsung SSG dari Maya Kernel (cherry-pick, untuk whyred)
+        if: ${{ env.REFLEX_SSG_ENABLE == 'true' }}
+        working-directory: kernel
+        env:
+          IN_BRANCH: ${{ inputs.kernel_branch }}
+        run: |
+          set -eo pipefail
+          git config user.name "ci"; git config user.email "ci@local"
+          git remote get-url maya >/dev/null 2>&1 || git remote add maya "$MAYA_REPO"
+          retry() { local n; for n in 1 2 3; do "$@" && return 0; echo "::warning::percobaan $n/3 gagal: $*"; sleep $((n*10)); done; return 1; }
+          # Butuh riwayat penuh untuk memisahkan commit milik Maya dari commit source asli.
+          if [ -f .git/shallow ]; then
+            retry git fetch -q --no-tags --unshallow origin "$IN_BRANCH" || true
+          fi
+          if [ -f .git/shallow ]; then
+            retry git fetch -q --no-tags --unshallow maya "$MAYA_REF_BRANCH" || true
+          fi
+          retry git fetch -q --no-tags origin "+refs/heads/${IN_BRANCH}:refs/remotes/origin/${IN_BRANCH}"
+          retry git fetch -q --no-tags maya "+refs/heads/${MAYA_REF_BRANCH}:refs/remotes/maya/${MAYA_REF_BRANCH}"
+          retry git fetch -q --no-tags maya "$MAYA_SSG_REF"
+
+          if [ -n "$REFLEX_SSG_COMMITS" ]; then
+            LIST="$(git rev-parse $REFLEX_SSG_COMMITS)"
+          else
+            # Commit milik Maya (tidak ada di source asli) yang menambah/mengubah simbol Reflex, SSG, atau prasyaratnya.
+            LIST="$(git log --no-merges --reverse --topo-order --format=%H \
+              -G'CPU_FREQ_GOV_REFLEX|cpufreq_reflex|cpufreq_get_effective_util|cpufreq_get_capacity_ref_freq|cpufreq_driver_test_flags|MQ_IOSCHED_SSG|ssg_blkcg|depth_updated' \
+              "refs/remotes/maya/${MAYA_REF_BRANCH}" "$MAYA_SSG_REF" --not "refs/remotes/origin/${IN_BRANCH}")"
+          fi
+          N="$(printf '%s\n' "$LIST" | grep -c . || true)"
+          echo "== Commit Reflex/SSG yang dipilih ($N) =="
+          for C in $LIST; do git log -1 --format='%H %s' "$C"; done
+          [ "$N" -ge 1 ] && [ "$N" -le 40 ] || { echo "::error::Jumlah commit tidak wajar ($N). Isi env REFLEX_SSG_COMMITS dengan hash commitnya."; exit 1; }
+
+          for C in $LIST; do
+            case " $MAYA_COMMITS_BASE " in *" $C "*) echo "sudah diambil langkah Maya: ${C:0:8}"; continue ;; esac
+            if git merge-base --is-ancestor "$C" HEAD; then echo "sudah ada: ${C:0:8}"; continue; fi
+            echo "== cherry-pick ${C:0:8} =="
+            if git cherry-pick -x "$C" >/tmp/rs-pick.log 2>&1; then continue; fi
+            CONF="$(git diff --name-only --diff-filter=U)"
+            if [ -z "$CONF" ] && git diff --cached --quiet; then
+              git cherry-pick --skip >/dev/null 2>&1 || git cherry-pick --abort || true
+              echo "::warning::${C:0:8} kosong (sudah ada di tree)"; continue
+            fi
+            if [ -n "$CONF" ] && ! echo "$CONF" | grep -qvE '^arch/arm64/configs/|\.md$|^build\.sh$'; then
+              # defconfig whyred, changelog, dan build.sh tidak dipakai build ini: ikut versi tree
+              for F in $CONF; do
+                if git cat-file -e "HEAD:$F" 2>/dev/null; then
+                  git checkout --ours -- "$F"; git add -- "$F"
+                else
+                  git rm -q -f -- "$F"
+                fi
+              done
+              GIT_EDITOR=true git cherry-pick --continue >/dev/null 2>&1 || git cherry-pick --skip >/dev/null
+              continue
+            fi
+            tail -30 /tmp/rs-pick.log
+            echo "== File konflik =="; echo "$CONF"
+            git cherry-pick --abort || true
+            echo "::error::Cherry-pick ${C:0:8} konflik. Kirim log ini."; exit 1
+          done
+
+          # Pastikan hasil backport lengkap sebelum build panjang
+          for f in block/ssg-iosched.c block/ssg-cgroup.c block/ssg-cgroup.h; do
+            test -f "$f" || { echo "::error::$f tidak ada setelah cherry-pick SSG"; exit 1; }
+          done
+          git ls-files '*cpufreq_reflex.c' | grep -q . || { echo "::error::cpufreq_reflex.c tidak ada setelah cherry-pick"; exit 1; }
+          for s in CPU_FREQ_GOV_REFLEX MQ_IOSCHED_SSG MQ_IOSCHED_SSG_CGROUP; do
+            git grep -qE "^config[[:space:]]+${s}[[:space:]]*\$" -- '*Kconfig*' || { echo "::error::Kconfig ${s} tidak ada"; exit 1; }
+          done
+          echo "::notice::Reflex + SSG ter-backport"
+
+      - name: Perbaikan cgroup noprefix (DroidSpaces) + panic xt_qtaguid
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          # Isi sama dengan dua file .cocci, diterapkan lewat jangkar (tanpa coccinelle)
+          python3 - <<'PYFIX'
+          import os, re, sys
+
+          def die(m):
+              print("::error::" + m); sys.exit(1)
+
+          def func(src, head):
+              m = re.search(head, src, re.M)
+              if not m: return None
+              end = src.index("\n}\n", m.start()) + 3
+              return m.start(), end
+
+          p = "kernel/cgroup/cgroup.c"
+          s = open(p).read()
+          r = func(s, r"^static int cgroup_add_file\(") or die("cgroup_add_file() tidak ditemukan")
+          body = s[r[0]:r[1]]
+          if "kernfs_create_link(cgrp->kn, name, kn)" in body:
+              print("cgroup.c: sudah ada")
+          else:
+              if not body.endswith("\treturn 0;\n}\n"): die("akhir cgroup_add_file() tidak sesuai")
+              add = ("\tif (cft->ss && (cgrp->root->flags & CGRP_ROOT_NOPREFIX) && !(cft->flags & CFTYPE_NO_PREFIX)) {\n"
+                     "\t\tsnprintf(name, CGROUP_FILE_NAME_MAX, \"%s.%s\", cft->ss->name, cft->name);\n"
+                     "\t\tkernfs_create_link(cgrp->kn, name, kn);\n"
+                     "\t}\n\n")
+              body = body[:-len("\treturn 0;\n}\n")] + add + "\treturn 0;\n}\n"
+              open(p, "w").write(s[:r[0]] + body + s[r[1]:])
+              print("cgroup.c: diperbaiki")
+
+          p = "net/netfilter/xt_qtaguid.c"
+          if not os.path.exists(p):
+              print("::warning::xt_qtaguid.c tidak ada di tree, perbaikan panic dilewati"); sys.exit(0)
+          s = open(p).read()
+          r = func(s, r"^static int iface_stat_fmt_proc_show\(")
+          if not r:
+              print("::warning::iface_stat_fmt_proc_show() tidak ada, perbaikan panic dilewati"); sys.exit(0)
+          body = s[r[0]:r[1]]
+          if "dev_get_stats(" not in body:
+              print("xt_qtaguid.c: sudah diperbaiki"); sys.exit(0)
+          body, a = re.subn(r"[ \t]*struct rtnl_link_stats64 dev_stats;[^\n]*\n", "", body)
+          body, b = re.subn(r"([ \t]*)if \(iface_entry->active\) \{\s*stats = dev_get_stats\(iface_entry->net_dev,\s*&dev_stats\);\s*\} else \{\s*stats = &no_dev_stats;\s*\}",
+                            r"\1stats = &no_dev_stats;", body)
+          if a != 1 or b != 1: die("pola xt_qtaguid tidak cocok (%d/%d)" % (a, b))
+          open(p, "w").write(s[:r[0]] + body + s[r[1]:])
+          print("xt_qtaguid.c: diperbaiki")
+          PYFIX
+          git config user.name "ci"; git config user.email "ci@local"
+          git add -A kernel/cgroup/cgroup.c
+          [ ! -f net/netfilter/xt_qtaguid.c ] || git add net/netfilter/xt_qtaguid.c
+          git diff --cached --quiet || git commit -q -m "cgroup noprefix + xt_qtaguid panic fixes"
 
       - name: Pastikan tree bersih dari root/SUSFS bawaan
         working-directory: kernel
@@ -525,408 +706,653 @@ jobs:
         if: ${{ env.SUSFS_ENABLE == 'true' }}
         run: |
           set -eo pipefail
-          # Patch SUSFS kernel-side Jack v2.4.0 (Jack 2ed177cd + revisi i_mapping->flags, SUDAH di-rebase ke tree CIP+Maya) + skrip hook inline Jack (susfs_inline_hook_patches.sh) ikut tertanam (tar.xz + base64),
+          # Patch SUSFS kernel-side Jack v2.4.0 'susfs_patch_to_4.19 (11)' (SUDAH di-rebase ke tree CIP+Maya) + skrip hook inline Jack (susfs_inline_hook_patches.sh) ikut tertanam (tar.xz + base64),
           # jadi TIDAK perlu file patch terpisah dan TIDAK perlu folder patches/ di repo (workflow ini tidak melakukan checkout repo; folder repo/ di runner hanya diisi dari blok base64 di bawah).
           mkdir -p "$GITHUB_WORKSPACE/repo"
           base64 -d <<'B64' | tar -xJ -C "$GITHUB_WORKSPACE/repo"
-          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
+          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
+          +wIAAAAABFla
           B64
           ls -la "$GITHUB_WORKSPACE/repo/patches"
           grep -m1 '^+#define SUSFS_VERSION' "$GITHUB_WORKSPACE/repo/patches/susfs_patch_to_4.19.patch"
           PSHA="$(sha256sum "$GITHUB_WORKSPACE/repo/patches/susfs_patch_to_4.19.patch" | cut -d' ' -f1)"
           echo "sha256 patch SUSFS tertanam: ${PSHA}"
           # Pemeriksaan integritas blok base64 (harus sama dengan salinan tertanam bawaan).
-          EXPECT_SHA="3c152b2f31c3d27baa4f728f958b0d342ce7e8fe68389ba1ecc074f7afa9656d"
+          EXPECT_SHA="57e18e21879e61012c69c2e58130569420374ef9126d77f4db51f94edfd944c0"
           if [ "$PSHA" != "$EXPECT_SHA" ]; then
             echo "::error::sha256 patch SUSFS tertanam (${PSHA:0:12}) tidak sama dengan yang diharapkan (${EXPECT_SHA:0:12}): blok base64 rusak/diubah"
             exit 1
@@ -1399,6 +1825,25 @@ jobs:
           echo "Branch bawaan repo: ${BR:-?}"
           if [ -z "$KSU_REF" ]; then
             KSU_REF_NOTE="ujung branch ${BR:-bawaan} (commit terbaru)"
+            # Pin otomatis: versionCode manager = 35292 + jumlah commit sejak baseline 6a9851e. Pilih commit ke-N agar driver = APK manager.
+            PIN_BASE=6a9851e06ef5
+            if [ -n "$KSU_VERSION_CODE" ] && git -C KernelSU cat-file -e "${PIN_BASE}^{commit}" 2>/dev/null \
+               && git -C KernelSU merge-base --is-ancestor "$PIN_BASE" HEAD; then
+              PIN_N=$((KSU_VERSION_CODE - 35292))
+              PIN_C=""
+              if [ "$PIN_N" -gt 0 ]; then
+                PIN_C="$(git -C KernelSU rev-list --reverse --first-parent "${PIN_BASE}..HEAD" | sed -n "${PIN_N}p")"
+              elif [ "$PIN_N" -eq 0 ]; then
+                PIN_C="$(git -C KernelSU rev-parse "$PIN_BASE")"
+              fi
+              if [ -n "$PIN_C" ] && [ "$(git -C KernelSU rev-list --count "${PIN_BASE}..${PIN_C}")" = "$PIN_N" ]; then
+                git -C KernelSU checkout -q --detach "$PIN_C"
+                KSU_REF_NOTE="commit otomatis ${PIN_C:0:8} (versionCode ${KSU_VERSION_CODE})"
+                echo "::notice::BakaSU dipin ke ${PIN_C:0:8} untuk versionCode ${KSU_VERSION_CODE}: $(git -C KernelSU log -1 --format=%s "$PIN_C")"
+              else
+                echo "::warning::commit untuk versionCode ${KSU_VERSION_CODE} tidak ditemukan secara otomatis (riwayat belum sampai / tidak linear); memakai ujung branch. Isi ksu_ref dengan hash commit dari run Actions BakaSU."
+              fi
+            fi
           elif git -C KernelSU rev-parse -q --verify "refs/tags/${KSU_REF}^{commit}" >/dev/null; then
             git -C KernelSU checkout -q "refs/tags/${KSU_REF}"; KSU_REF_NOTE="tag ${KSU_REF}"
           elif git -C KernelSU rev-parse -q --verify "${KSU_REF}^{commit}" >/dev/null; then
@@ -1450,7 +1895,7 @@ jobs:
             HFH="$(echo "$HFIXC" | head -1 | cut -d' ' -f1)"
             SEL_NOTE="${SEL_NOTE}, selinux_hide fallback ${HFH:-(kode)}"
           elif [ "$KSU_REQUIRE_SELINUX_FIX" = "true" ]; then
-            echo "::error::Fix selinux_hide ('${KSU_SELINUX_HIDE_FIX_SUBJECT}', 4ca505a) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru (default dca70aefe5dc) atau kosongkan ksu_ref; atau matikan ksu_require_selinux_fix."; exit 1
+            echo "::error::Fix selinux_hide ('${KSU_SELINUX_HIDE_FIX_SUBJECT}', 4ca505a) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru atau kosongkan ksu_ref (otomatis sesuai ksu_version_code); atau matikan ksu_require_selinux_fix."; exit 1
           else
             echo "::warning::Fix selinux_hide tidak ditemukan di ${KSU_LABEL} (diizinkan lewat ksu_require_selinux_fix=false)"
             SEL_NOTE="${SEL_NOTE}, tanpa fix selinux_hide"
@@ -1467,7 +1912,7 @@ jobs:
             CFH="$(echo "$CFIXC" | head -1 | cut -d' ' -f1)"
             SEL_NOTE="${SEL_NOTE}, ksu_advance_original_types ${CFH:-(kode)}"
           elif [ "$KSU_REQUIRE_SELINUX_FIX" = "true" ]; then
-            echo "::error::ksu_advance_original_types ('${KSU_SELINUX_COMPAT_SUBJECT}', 6a9851e) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru (default dca70aefe5dc) atau kosongkan ksu_ref; atau matikan ksu_require_selinux_fix."; exit 1
+            echo "::error::ksu_advance_original_types ('${KSU_SELINUX_COMPAT_SUBJECT}', 6a9851e) TIDAK ada di riwayat/kode ${KSU_LABEL}. Pakai ref yang lebih baru atau kosongkan ksu_ref (otomatis sesuai ksu_version_code); atau matikan ksu_require_selinux_fix."; exit 1
           else
             echo "::warning::ksu_advance_original_types tidak ditemukan di ${KSU_LABEL} (diizinkan lewat ksu_require_selinux_fix=false)"
             SEL_NOTE="${SEL_NOTE}, tanpa ksu_advance_original_types"
@@ -1533,7 +1978,7 @@ jobs:
             echo "(nama paket ${KSU_MANAGER_PKG} tidak muncul di kernel/; wajar bila driver hanya memeriksa tanda tangan)"
           fi
 
-          # 3) Versi: samakan angka versi driver dengan versionCode manager (APK BakaSU v4.2.0-rc3 = 35307).
+          # 3) Versi: samakan angka versi driver dengan versionCode manager (APK BakaSU v4.2.0-rc3 = 35308).
           CODE="$KSU_VERSION_CODE"
           case "$CODE" in ''|*[!0-9]*) echo "::error::ksu_version_code harus angka (dapat: '$CODE')"; exit 1 ;; esac
           VPAT='(^|[[:space:]])(override[[:space:]]+)?KSU_VERSION[[:space:]]*[:?]?=|DKSU_VERSION='
@@ -1991,6 +2436,615 @@ jobs:
           fi
           free -h
 
+      - name: Porting Maple I/O scheduler (blk-mq, kernel 4.19)
+        if: ${{ env.MAPLE_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          # Tree ini hanya membangun scheduler blk-mq (kyber/bfq); scheduler legacy (noop/deadline/cfq) tidak ikut dikompilasi.
+          # Karena itu Maple ditulis sebagai scheduler blk-mq, memakai kerangka API yang sama dengan block/mq-deadline.c tree ini.
+          test -f block/mq-deadline.c || { echo "::error::block/mq-deadline.c tidak ada di tree; tidak ada acuan API blk-mq untuk Maple"; ls block | head -80; exit 1; }
+          test -f block/Kconfig.iosched || { echo "::error::block/Kconfig.iosched tidak ada"; exit 1; }
+          cat > block/maple-iosched.c <<'MAPLE_C_EOF'
+          // SPDX-License-Identifier: GPL-2.0
+          /*
+           * Maple I/O scheduler (blk-mq edition) untuk kernel 4.19.
+           *
+           * Kebijakan: request dibagi 4 kelas (sync read, sync write, async read,
+           * async write). Kelas sync selalu didahulukan, tetapi kelas async dijamin
+           * mendapat giliran setelah 'async_starved' kali sync dilayani. Di dalam
+           * kelas yang sama, read didahulukan atas write (dibatasi 'writes_starved'),
+           * request diurutkan menurut sektor (rb-tree) dan dilayani per batch
+           * 'fifo_batch'; request yang melewati batas waktu FIFO-nya didahulukan.
+           * Kerangka API mengikuti block/mq-deadline.c milik tree ini.
+           */
+          #include <linux/kernel.h>
+          #include <linux/fs.h>
+          #include <linux/blkdev.h>
+          #include <linux/blk-mq.h>
+          #include <linux/elevator.h>
+          #include <linux/bio.h>
+          #include <linux/module.h>
+          #include <linux/slab.h>
+          #include <linux/init.h>
+          #include <linux/compiler.h>
+          #include <linux/rbtree.h>
+
+          #include "blk.h"
+          #include "blk-mq.h"
+          #include "blk-mq-tag.h"
+          #include "blk-mq-sched.h"
+
+          enum {
+          	MAPLE_SYNC_READ = 0,
+          	MAPLE_SYNC_WRITE = 1,
+          	MAPLE_ASYNC_READ = 2,
+          	MAPLE_ASYNC_WRITE = 3,
+          	MAPLE_NR_CLASSES = 4,
+          };
+
+          /* default dalam milidetik */
+          static const int maple_default_expire_ms[MAPLE_NR_CLASSES] = {
+          	350, 550, 500, 1000,
+          };
+          static const int maple_default_fifo_batch = 16;
+          static const int maple_default_writes_starved = 4;
+          static const int maple_default_async_starved = 3;
+
+          struct maple_data {
+          	struct rb_root sort_list[MAPLE_NR_CLASSES];
+          	struct list_head fifo_list[MAPLE_NR_CLASSES];
+          	struct request *next_rq[MAPLE_NR_CLASSES];
+          	struct list_head dispatch;
+
+          	int cur;
+          	unsigned int batching;
+          	unsigned int starved;
+          	unsigned int async_cnt;
+
+          	int fifo_expire[MAPLE_NR_CLASSES];	/* jiffies */
+          	int fifo_batch;
+          	int writes_starved;
+          	int async_starved;
+          	int front_merges;
+
+          	spinlock_t lock;
+          };
+
+          static inline int maple_class(struct request *rq)
+          {
+          	return (op_is_sync(rq->cmd_flags) ? 0 : 2) +
+          		(rq_data_dir(rq) == WRITE ? 1 : 0);
+          }
+
+          static inline int maple_bio_class(struct bio *bio)
+          {
+          	return (op_is_sync(bio->bi_opf) ? 0 : 2) +
+          		(bio_data_dir(bio) == WRITE ? 1 : 0);
+          }
+
+          static inline struct request *maple_latter_request(struct request *rq)
+          {
+          	struct rb_node *node = rb_next(&rq->rb_node);
+
+          	if (node)
+          		return rb_entry(node, struct request, rb_node);
+          	return NULL;
+          }
+
+          static void maple_add_rq_rb(struct maple_data *md, struct request *rq)
+          {
+          	elv_rb_add(&md->sort_list[maple_class(rq)], rq);
+          }
+
+          static void maple_del_rq_rb(struct maple_data *md, struct request *rq)
+          {
+          	int idx = maple_class(rq);
+
+          	if (md->next_rq[idx] == rq)
+          		md->next_rq[idx] = maple_latter_request(rq);
+
+          	elv_rb_del(&md->sort_list[idx], rq);
+          }
+
+          static void maple_remove_request(struct request_queue *q,
+          				 struct maple_data *md, struct request *rq)
+          {
+          	list_del_init(&rq->queuelist);
+
+          	if (!RB_EMPTY_NODE(&rq->rb_node))
+          		maple_del_rq_rb(md, rq);
+
+          	elv_rqhash_del(q, rq);
+          	if (q->last_merge == rq)
+          		q->last_merge = NULL;
+          }
+
+          static void maple_move_request(struct maple_data *md, struct request *rq)
+          {
+          	md->next_rq[maple_class(rq)] = maple_latter_request(rq);
+          	maple_remove_request(rq->q, md, rq);
+          }
+
+          static void maple_request_merged(struct request_queue *q, struct request *req,
+          				 enum elv_merge type)
+          {
+          	struct maple_data *md = q->elevator->elevator_data;
+
+          	if (type == ELEVATOR_FRONT_MERGE) {
+          		maple_del_rq_rb(md, req);
+          		maple_add_rq_rb(md, req);
+          	}
+          }
+
+          static void maple_merged_requests(struct request_queue *q, struct request *req,
+          				  struct request *next)
+          {
+          	/* pindahkan posisi FIFO hanya bila satu kelas */
+          	if (!list_empty(&req->queuelist) && !list_empty(&next->queuelist) &&
+          	    maple_class(req) == maple_class(next)) {
+          		if (time_before((unsigned long)next->fifo_time,
+          				(unsigned long)req->fifo_time)) {
+          			list_move(&req->queuelist, &next->queuelist);
+          			req->fifo_time = next->fifo_time;
+          		}
+          	}
+
+          	maple_remove_request(q, q->elevator->elevator_data, next);
+          }
+
+          static int maple_request_merge(struct request_queue *q, struct request **rq,
+          			       struct bio *bio)
+          {
+          	struct maple_data *md = q->elevator->elevator_data;
+          	struct request *__rq;
+
+          	if (!md->front_merges)
+          		return ELEVATOR_NO_MERGE;
+
+          	__rq = elv_rb_find(&md->sort_list[maple_bio_class(bio)],
+          			   bio_end_sector(bio));
+          	if (__rq && elv_bio_merge_ok(__rq, bio)) {
+          		*rq = __rq;
+          		return ELEVATOR_FRONT_MERGE;
+          	}
+
+          	return ELEVATOR_NO_MERGE;
+          }
+
+          static bool maple_bio_merge(struct blk_mq_hw_ctx *hctx, struct bio *bio)
+          {
+          	struct request_queue *q = hctx->queue;
+          	struct maple_data *md = q->elevator->elevator_data;
+          	struct request *free = NULL;
+          	bool ret;
+
+          	spin_lock(&md->lock);
+          	ret = blk_mq_sched_try_merge(q, bio, &free);
+          	spin_unlock(&md->lock);
+
+          	if (free)
+          		blk_mq_free_request(free);
+
+          	return ret;
+          }
+
+          static void maple_insert_request(struct blk_mq_hw_ctx *hctx,
+          				 struct request *rq, bool at_head)
+          {
+          	struct request_queue *q = hctx->queue;
+          	struct maple_data *md = q->elevator->elevator_data;
+          	const int idx = maple_class(rq);
+
+          	if (blk_mq_sched_try_insert_merge(q, rq))
+          		return;
+
+          	/*MAPLE_REQUEST_INSERTED*/
+
+          	if (at_head || blk_rq_is_passthrough(rq)) {
+          		if (at_head)
+          			list_add(&rq->queuelist, &md->dispatch);
+          		else
+          			list_add_tail(&rq->queuelist, &md->dispatch);
+          	} else {
+          		maple_add_rq_rb(md, rq);
+
+          		if (rq_mergeable(rq)) {
+          			elv_rqhash_add(q, rq);
+          			if (!q->last_merge)
+          				q->last_merge = rq;
+          		}
+
+          		rq->fifo_time = jiffies + md->fifo_expire[idx];
+          		list_add_tail(&rq->queuelist, &md->fifo_list[idx]);
+          	}
+          }
+
+          static void maple_insert_requests(struct blk_mq_hw_ctx *hctx,
+          				  struct list_head *list, bool at_head)
+          {
+          	struct request_queue *q = hctx->queue;
+          	struct maple_data *md = q->elevator->elevator_data;
+
+          	spin_lock(&md->lock);
+          	while (!list_empty(list)) {
+          		struct request *rq;
+
+          		rq = list_first_entry(list, struct request, queuelist);
+          		list_del_init(&rq->queuelist);
+          		maple_insert_request(hctx, rq, at_head);
+          	}
+          	spin_unlock(&md->lock);
+          }
+
+          static bool maple_check_fifo(struct maple_data *md, int idx)
+          {
+          	struct request *rq = list_first_entry(&md->fifo_list[idx],
+          					      struct request, queuelist);
+
+          	return time_after_eq(jiffies, (unsigned long)rq->fifo_time);
+          }
+
+          /* pilih kelas (0..3) yang dilayani berikutnya, -1 bila kosong */
+          static int maple_pick_class(struct maple_data *md)
+          {
+          	bool sync_r = !list_empty(&md->fifo_list[MAPLE_SYNC_READ]);
+          	bool sync_w = !list_empty(&md->fifo_list[MAPLE_SYNC_WRITE]);
+          	bool async_r = !list_empty(&md->fifo_list[MAPLE_ASYNC_READ]);
+          	bool async_w = !list_empty(&md->fifo_list[MAPLE_ASYNC_WRITE]);
+          	bool have_sync = sync_r || sync_w;
+          	bool have_async = async_r || async_w;
+          	bool reads, writes;
+          	int base;
+
+          	if (!have_sync && !have_async)
+          		return -1;
+
+          	if (have_sync && (!have_async ||
+          			  md->async_cnt < (unsigned int)md->async_starved)) {
+          		base = 0;
+          		reads = sync_r;
+          		writes = sync_w;
+          		if (have_async)
+          			md->async_cnt++;
+          	} else {
+          		base = 2;
+          		reads = async_r;
+          		writes = async_w;
+          		md->async_cnt = 0;
+          	}
+
+          	if (reads) {
+          		if (writes && md->starved++ >= (unsigned int)md->writes_starved) {
+          			md->starved = 0;
+          			return base + 1;
+          		}
+          		return base;
+          	}
+
+          	md->starved = 0;
+          	return base + 1;
+          }
+
+          static struct request *__maple_dispatch_request(struct maple_data *md)
+          {
+          	struct request *rq;
+          	int idx;
+
+          	if (!list_empty(&md->dispatch)) {
+          		rq = list_first_entry(&md->dispatch, struct request, queuelist);
+          		list_del_init(&rq->queuelist);
+          		goto done;
+          	}
+
+          	/* lanjutkan batch sekuensial bila masih ada jatah */
+          	if (md->cur >= 0 && md->next_rq[md->cur] &&
+          	    md->batching < (unsigned int)md->fifo_batch) {
+          		rq = md->next_rq[md->cur];
+          		goto dispatch_request;
+          	}
+
+          	idx = maple_pick_class(md);
+          	if (idx < 0)
+          		return NULL;
+          	md->cur = idx;
+
+          	if (maple_check_fifo(md, idx) || !md->next_rq[idx])
+          		rq = list_first_entry(&md->fifo_list[idx],
+          				      struct request, queuelist);
+          	else
+          		rq = md->next_rq[idx];
+
+          	md->batching = 0;
+
+          dispatch_request:
+          	md->batching++;
+          	maple_move_request(md, rq);
+          done:
+          	rq->rq_flags |= RQF_STARTED;
+          	return rq;
+          }
+
+          static struct request *maple_dispatch_request(struct blk_mq_hw_ctx *hctx)
+          {
+          	struct maple_data *md = hctx->queue->elevator->elevator_data;
+          	struct request *rq;
+
+          	spin_lock(&md->lock);
+          	rq = __maple_dispatch_request(md);
+          	spin_unlock(&md->lock);
+
+          	return rq;
+          }
+
+          static bool maple_has_work(struct blk_mq_hw_ctx *hctx)
+          {
+          	struct maple_data *md = hctx->queue->elevator->elevator_data;
+          	int i;
+
+          	if (!list_empty_careful(&md->dispatch))
+          		return true;
+          	for (i = 0; i < MAPLE_NR_CLASSES; i++)
+          		if (!list_empty_careful(&md->fifo_list[i]))
+          			return true;
+          	return false;
+          }
+
+          static void maple_exit_queue(struct elevator_queue *e)
+          {
+          	struct maple_data *md = e->elevator_data;
+          	int i;
+
+          	for (i = 0; i < MAPLE_NR_CLASSES; i++)
+          		BUG_ON(!list_empty(&md->fifo_list[i]));
+
+          	kfree(md);
+          }
+
+          static int maple_init_queue(struct request_queue *q, struct elevator_type *e)
+          {
+          	struct maple_data *md;
+          	struct elevator_queue *eq;
+          	int i;
+
+          	eq = elevator_alloc(q, e);
+          	if (!eq)
+          		return -ENOMEM;
+
+          	md = kzalloc_node(sizeof(*md), GFP_KERNEL, q->node);
+          	if (!md) {
+          		kobject_put(&eq->kobj);
+          		return -ENOMEM;
+          	}
+          	eq->elevator_data = md;
+
+          	for (i = 0; i < MAPLE_NR_CLASSES; i++) {
+          		INIT_LIST_HEAD(&md->fifo_list[i]);
+          		md->sort_list[i] = RB_ROOT;
+          		md->next_rq[i] = NULL;
+          		md->fifo_expire[i] = msecs_to_jiffies(maple_default_expire_ms[i]);
+          	}
+          	INIT_LIST_HEAD(&md->dispatch);
+          	md->cur = -1;
+          	md->fifo_batch = maple_default_fifo_batch;
+          	md->writes_starved = maple_default_writes_starved;
+          	md->async_starved = maple_default_async_starved;
+          	md->front_merges = 1;
+          	spin_lock_init(&md->lock);
+
+          	/*MAPLE_SET_ELEVATOR*/
+          	return 0;
+          }
+
+          /* ---- sysfs ---- */
+          static ssize_t maple_var_show(int var, char *page)
+          {
+          	return sprintf(page, "%d\n", var);
+          }
+
+          static ssize_t maple_var_store(int *var, const char *page, size_t count)
+          {
+          	long val;
+          	int ret = kstrtol(page, 10, &val);
+
+          	if (ret)
+          		return ret;
+          	*var = val;
+          	return count;
+          }
+
+          #define SHOW_FUNCTION(__FUNC, __VAR, __CONV)				\
+          static ssize_t __FUNC(struct elevator_queue *e, char *page)		\
+          {									\
+          	struct maple_data *md = e->elevator_data;			\
+          	int __data = __VAR;						\
+          	if (__CONV)							\
+          		__data = jiffies_to_msecs(__data);			\
+          	return maple_var_show(__data, (page));				\
+          }
+          SHOW_FUNCTION(maple_sync_read_expire_show, md->fifo_expire[MAPLE_SYNC_READ], 1);
+          SHOW_FUNCTION(maple_sync_write_expire_show, md->fifo_expire[MAPLE_SYNC_WRITE], 1);
+          SHOW_FUNCTION(maple_async_read_expire_show, md->fifo_expire[MAPLE_ASYNC_READ], 1);
+          SHOW_FUNCTION(maple_async_write_expire_show, md->fifo_expire[MAPLE_ASYNC_WRITE], 1);
+          SHOW_FUNCTION(maple_fifo_batch_show, md->fifo_batch, 0);
+          SHOW_FUNCTION(maple_writes_starved_show, md->writes_starved, 0);
+          SHOW_FUNCTION(maple_async_starved_show, md->async_starved, 0);
+          SHOW_FUNCTION(maple_front_merges_show, md->front_merges, 0);
+          #undef SHOW_FUNCTION
+
+          #define STORE_FUNCTION(__FUNC, __PTR, MIN, MAX, __CONV)			\
+          static ssize_t __FUNC(struct elevator_queue *e, const char *page, size_t count) \
+          {									\
+          	struct maple_data *md = e->elevator_data;			\
+          	int __data;							\
+          	int __ret = maple_var_store(&__data, (page), count);		\
+          	if (__ret < 0)							\
+          		return __ret;						\
+          	if (__data < (MIN))						\
+          		__data = (MIN);						\
+          	else if (__data > (MAX))					\
+          		__data = (MAX);						\
+          	if (__CONV)							\
+          		*(__PTR) = msecs_to_jiffies(__data);			\
+          	else								\
+          		*(__PTR) = __data;					\
+          	return __ret;							\
+          }
+          STORE_FUNCTION(maple_sync_read_expire_store, &md->fifo_expire[MAPLE_SYNC_READ], 0, INT_MAX, 1);
+          STORE_FUNCTION(maple_sync_write_expire_store, &md->fifo_expire[MAPLE_SYNC_WRITE], 0, INT_MAX, 1);
+          STORE_FUNCTION(maple_async_read_expire_store, &md->fifo_expire[MAPLE_ASYNC_READ], 0, INT_MAX, 1);
+          STORE_FUNCTION(maple_async_write_expire_store, &md->fifo_expire[MAPLE_ASYNC_WRITE], 0, INT_MAX, 1);
+          STORE_FUNCTION(maple_fifo_batch_store, &md->fifo_batch, 1, INT_MAX, 0);
+          STORE_FUNCTION(maple_writes_starved_store, &md->writes_starved, 0, INT_MAX, 0);
+          STORE_FUNCTION(maple_async_starved_store, &md->async_starved, 0, INT_MAX, 0);
+          STORE_FUNCTION(maple_front_merges_store, &md->front_merges, 0, 1, 0);
+          #undef STORE_FUNCTION
+
+          #define MAPLE_ATTR(name) \
+          	__ATTR(name, 0644, maple_##name##_show, maple_##name##_store)
+
+          static struct elv_fs_entry maple_attrs[] = {
+          	MAPLE_ATTR(sync_read_expire),
+          	MAPLE_ATTR(sync_write_expire),
+          	MAPLE_ATTR(async_read_expire),
+          	MAPLE_ATTR(async_write_expire),
+          	MAPLE_ATTR(fifo_batch),
+          	MAPLE_ATTR(writes_starved),
+          	MAPLE_ATTR(async_starved),
+          	MAPLE_ATTR(front_merges),
+          	__ATTR_NULL
+          };
+
+          static struct elevator_type iosched_maple = {
+          	.ops.mq = {
+          		.insert_requests	= maple_insert_requests,
+          		.dispatch_request	= maple_dispatch_request,
+          		.next_request		= elv_rb_latter_request,
+          		.former_request		= elv_rb_former_request,
+          		.bio_merge		= maple_bio_merge,
+          		.request_merge		= maple_request_merge,
+          		.requests_merged	= maple_merged_requests,
+          		.request_merged		= maple_request_merged,
+          		.has_work		= maple_has_work,
+          		.init_sched		= maple_init_queue,
+          		.exit_sched		= maple_exit_queue,
+          	},
+          	.uses_mq	= true,
+          	.elevator_attrs = maple_attrs,
+          	.elevator_name = "maple",
+          	.elevator_owner = THIS_MODULE,
+          };
+
+          static int __init maple_init(void)
+          {
+          	return elv_register(&iosched_maple);
+          }
+
+          static void __exit maple_exit(void)
+          {
+          	elv_unregister(&iosched_maple);
+          }
+
+          module_init(maple_init);
+          module_exit(maple_exit);
+
+          MODULE_AUTHOR("Maple I/O scheduler, blk-mq port");
+          MODULE_LICENSE("GPL");
+          MODULE_DESCRIPTION("Maple I/O scheduler (blk-mq)");
+          MAPLE_C_EOF
+          python3 - <<'PYMAPLE'
+          import re, sys
+          dd = open('block/mq-deadline.c', encoding='utf-8', errors='surrogateescape').read()
+          p = 'block/maple-iosched.c'
+          s = open(p, encoding='utf-8').read()
+
+          def die(msg, pat=None):
+              print("::error::" + msg)
+              if pat:
+                  for i, l in enumerate(dd.split("\n"), 1):
+                      if re.search(pat, l):
+                          print("mq-deadline.c:%d: %s" % (i, l))
+              sys.exit(1)
+
+          # 1) Kecocokan tanda tangan API dengan tree (kalau beda, berhenti dengan diagnosis jelas, bukan error kompilasi samar)
+          need = [
+              (r'blk_mq_sched_try_merge\(q, bio, &free\)', 'blk_mq_sched_try_merge(q, bio, &free)'),
+              (r'enum elv_merge type', 'request_merged(..., enum elv_merge type)'),
+              (r'blk_mq_sched_try_insert_merge\(q, rq\)', 'blk_mq_sched_try_insert_merge(q, rq)'),
+              (r'elevator_alloc\(q, e\)', 'elevator_alloc(q, e)'),
+              (r'\.ops\.mq\s*=', '.ops.mq'),
+              (r'\.uses_mq\s*=\s*true', '.uses_mq = true'),
+              (r'elv_register\(', 'elv_register()'),
+          ]
+          for pat, label in need:
+              if not re.search(pat, dd):
+                  die("API block layer tree berbeda dari dugaan: '%s' tidak ada di mq-deadline.c; Maple harus disesuaikan. Kirim log ini." % label, r'blk_mq_sched|elv_|elevator_|ops\.mq|uses_mq')
+
+          # 2) blk_mq_sched_request_inserted(rq): dipakai di 4.19, hilang di versi lebih baru
+          if re.search(r'blk_mq_sched_request_inserted\(rq\);', dd):
+              s = s.replace('/*MAPLE_REQUEST_INSERTED*/', 'blk_mq_sched_request_inserted(rq);')
+          else:
+              s = s.replace('/*MAPLE_REQUEST_INSERTED*/', '/* blk_mq_sched_request_inserted() tidak dipakai tree ini */')
+
+          # 3) pemasangan q->elevator: pakai queue_lock hanya bila mq-deadline tree juga memakainya
+          if re.search(r'spin_lock_irq\(q->queue_lock\);\s*\n\s*q->elevator = eq;', dd):
+              setel = ("spin_lock_irq(q->queue_lock);\n\tq->elevator = eq;\n\tspin_unlock_irq(q->queue_lock);")
+          elif re.search(r'q->elevator = eq;', dd):
+              setel = "q->elevator = eq;"
+          else:
+              die("pola 'q->elevator = eq;' tidak ada di dd_init_queue tree", r'elevator = eq|init_queue')
+          s = s.replace('/*MAPLE_SET_ELEVATOR*/', setel)
+
+          # 4) include header pembantu: samakan dengan yang dipakai mq-deadline tree
+          for hdr in ('blk.h', 'blk-mq.h', 'blk-mq-tag.h', 'blk-mq-sched.h'):
+              if ('#include "%s"' % hdr) not in dd:
+                  s = s.replace('#include "%s"\n' % hdr, '')
+                  print("header lokal %s tidak dipakai mq-deadline tree: dibuang dari maple" % hdr)
+          open(p, 'w', encoding='utf-8').write(s)
+          print("block/maple-iosched.c disesuaikan dengan API tree")
+
+          # 5) Kconfig: simbol IOSCHED_MAPLE + (opsional) DEFAULT_MAPLE di pilihan default scheduler
+          kp = 'block/Kconfig.iosched'
+          k = open(kp, encoding='utf-8').read()
+          if 'config IOSCHED_MAPLE' not in k:
+              blk = ('config IOSCHED_MAPLE\n'
+                     '\tbool "Maple I/O scheduler (blk-mq)"\n'
+                     '\tdefault n\n'
+                     '\thelp\n'
+                     '\t  Maple: scheduler blk-mq dengan prioritas sync/async, batch berurutan\n'
+                     '\t  dan batas waktu FIFO per kelas request.\n\n')
+              m = re.search(r'^config (?:IOSCHED_BFQ|MQ_IOSCHED_KYBER)\b', k, re.M)
+              if not m:
+                  print(k)
+                  die("anchor 'config IOSCHED_BFQ'/'config MQ_IOSCHED_KYBER' tidak ada di Kconfig.iosched")
+              k = k[:m.start()] + blk + k[m.start():]
+              default_ok = False
+              m1 = re.search(r'^([ \t]*)config DEFAULT_NOOP\b', k, re.M)
+              m2 = re.search(r'^([ \t]*)default "noop" if DEFAULT_NOOP', k, re.M)
+              if m1 and m2:
+                  a = m1.group(1)
+                  k = k[:m1.start()] + a + 'config DEFAULT_MAPLE\n' + a + '\tbool "Maple" if IOSCHED_MAPLE\n\n' + k[m1.start():]
+                  m2 = re.search(r'^([ \t]*)default "noop" if DEFAULT_NOOP', k, re.M)
+                  b = m2.group(1)
+                  k = k[:m2.start()] + b + 'default "maple" if DEFAULT_MAPLE\n' + k[m2.start():]
+                  default_ok = True
+              else:
+                  print("::warning::pilihan DEFAULT_* tidak ditemukan di Kconfig.iosched; maple tidak bisa jadi default lewat Kconfig (tetap bisa dipilih lewat sysfs)")
+                  print("== DIAGNOSIS: isi block/Kconfig.iosched milik tree ==")
+                  print(k)
+                  import subprocess
+                  print("== DIAGNOSIS: pemilihan scheduler default di block/elevator.c ==")
+                  print(subprocess.run("grep -nE 'DEFAULT_IOSCHED|chosen_elevator|elevator_get|\"mq-deadline\"|\"noop\"|\"bfq\"|\"kyber\"|elevator_init' block/elevator.c block/blk-mq-sched.c block/blk-mq.c", shell=True, capture_output=True, text=True).stdout)
+              open(kp, 'w', encoding='utf-8').write(k)
+              open('/tmp/maple_default_ok', 'w').write('true' if default_ok else 'false')
+          PYMAPLE
+          [ -f /tmp/maple_default_ok ] || echo false > /tmp/maple_default_ok
+          echo "MAPLE_DEFAULT_OK=$(cat /tmp/maple_default_ok)" >> "$GITHUB_ENV"
+          grep -q 'maple-iosched' block/Makefile \
+            || printf '\nobj-$(CONFIG_IOSCHED_MAPLE)\t+= maple-iosched.o\n' >> block/Makefile
+          grep -n 'maple' block/Makefile block/Kconfig.iosched
+          echo "::notice::Maple I/O scheduler (blk-mq) dipasang di block/ (default via Kconfig: $(cat /tmp/maple_default_ok))"
+
       - name: Amankan flag warning clang baru (-Wno-default-const-init-unsafe)
         working-directory: kernel
         run: |
@@ -2015,6 +3069,11 @@ jobs:
 
       - name: Build kernel
         working-directory: kernel
+        # Nilai input dilewatkan lewat env (bukan ${{ }} di dalam run): blok run yang memuat ekspresi dibatasi 21000 karakter.
+        env:
+          IN_DEFCONFIG: ${{ inputs.defconfig }}
+          IN_KERNEL_NAME: ${{ inputs.kernel_name }}
+          IN_DISABLE_PANIC: ${{ inputs.disable_kernel_panic }}
         run: |
           set -eo pipefail
           export CCACHE_DIR="$HOME/.ccache"
@@ -2045,15 +3104,15 @@ jobs:
             "KCFLAGS=-Wno-unused-function -Wno-unused-variable"
             "HOSTCFLAGS=-Wno-incompatible-pointer-types-discards-qualifiers"
           )
-          make "${MAKE_ARGS[@]}" "${{ inputs.defconfig }}" 2>&1 | tee ../build.log
+          make "${MAKE_ARGS[@]}" "$IN_DEFCONFIG" 2>&1 | tee ../build.log
 
           echo "== Defconfig tree (SEBELUM diubah workflow): LTO / MEMCG / PSI =="
           grep -E '^(# )?CONFIG_(LTO[A-Z_]*|THINLTO|POLLY_CLANG|MEMCG[A-Z_]*|PSI|MODULES|KPROBES|FTRACE|TRACEPOINTS)[= ]' out/.config || echo "(tidak ada opsi terkait di defconfig)"
 
           # --- Nama kernel: pertahankan CONFIG_LOCALVERSION dari defconfig tree, lalu tambah "-<kernel_name>" ---
-          # (contoh: -San-Kernel-Revenant-R1.1.108 + -xKaizen). uname -r terbaca di manager & Info ponsel.
+          # (contoh: -San-Kernel-Aegis-R1.1.108 + -かいぜん). uname -r terbaca di manager & Info ponsel.
           BASE_LV="$(sed -n 's/^CONFIG_LOCALVERSION="\(.*\)"$/\1/p' out/.config | head -1)"
-          KERNEL_LOCALVERSION="${BASE_LV}-${{ inputs.kernel_name }}"
+          KERNEL_LOCALVERSION="${BASE_LV}-${IN_KERNEL_NAME}"
           echo "KERNEL_LOCALVERSION=${KERNEL_LOCALVERSION}" >> "$GITHUB_ENV"
           echo "::notice::LOCALVERSION defconfig '${BASE_LV}' -> '${KERNEL_LOCALVERSION}'"
           scripts/config --file out/.config \
@@ -2210,14 +3269,199 @@ jobs:
           # --- Kernel panic: default tree -> nilai sysctl awal setelah boot (dibaca aplikasi LSpeed dll.) ---
           echo "== Opsi panic di defconfig tree (SEBELUM diubah workflow) =="
           grep -E '^(# )?CONFIG_(PANIC_ON_OOPS(_VALUE)?|PANIC_TIMEOUT|BOOTPARAM_SOFTLOCKUP_PANIC(_VALUE)?|BOOTPARAM_HUNG_TASK_PANIC(_VALUE)?|BOOTPARAM_HARDLOCKUP_PANIC(_VALUE)?|DEBUG_BUGVERBOSE)[= ]' out/.config || echo "(tidak ada)"
-          if [ "${{ inputs.disable_kernel_panic }}" = "true" ]; then
+          if [ "$IN_DISABLE_PANIC" = "true" ]; then
             scripts/config --file out/.config \
               -d PANIC_ON_OOPS --set-val PANIC_ON_OOPS_VALUE 0 --set-val PANIC_TIMEOUT 0 \
               -d BOOTPARAM_SOFTLOCKUP_PANIC -d BOOTPARAM_HUNG_TASK_PANIC -d BOOTPARAM_HARDLOCKUP_PANIC
             echo "::notice::disable_kernel_panic aktif: panic_on_oops=0, panic=0, softlockup/hung-task/hardlockup panic=0 (nilai awal sysctl)"
           fi
 
+          # --- TCP BBR (built-in) + fq, dijadikan default ---
+          # Kernel ini tanpa modul: BBR harus =y. Tanpa TCP_CONG_ADVANCED, pilihan algoritma tidak muncul di Kconfig.
+          # DEFAULT_TCP_CONG TIDAK diset manual: itu turunan dari pilihan DEFAULT_* (choice) dan dihitung olddefconfig.
+          echo "== Opsi TCP di defconfig tree (SEBELUM diubah workflow) =="
+          grep -E '^(# )?CONFIG_(TCP_CONG_[A-Z0-9_]+|DEFAULT_[A-Z0-9_]+|DEFAULT_TCP_CONG|NET_SCH_FQ[A-Z_]*|NET_SCHED|DEFAULT_NET_SCH)[= ]' out/.config || echo "(tidak ada)"
+          if [ "$BBR_ENABLE" = "true" ]; then
+            has_sym TCP_CONG_BBR || { echo "::error::Simbol TCP_CONG_BBR tidak ada di Kconfig tree (net/ipv4/Kconfig). Tree ini tidak membawa tcp_bbr.c."; exit 1; }
+            test -f net/ipv4/tcp_bbr.c || { echo "::error::net/ipv4/tcp_bbr.c tidak ada di tree"; exit 1; }
+            has_sym NET_SCH_FQ || { echo "::error::Simbol NET_SCH_FQ tidak ada di Kconfig tree (net/sched/Kconfig)"; exit 1; }
+            scripts/config --file out/.config \
+              -e NET -e INET -e NET_SCHED -e TCP_CONG_ADVANCED \
+              -e TCP_CONG_BBR -e NET_SCH_FQ \
+              -d DEFAULT_RENO -d DEFAULT_WESTWOOD -d DEFAULT_CUBIC -d DEFAULT_BIC -d DEFAULT_HTCP \
+              -d DEFAULT_HYBLA -d DEFAULT_VEGAS -d DEFAULT_VENO -d DEFAULT_SCALABLE -d DEFAULT_LP \
+              -d DEFAULT_YEAH -d DEFAULT_ILLINOIS -d DEFAULT_DCTCP -d DEFAULT_CDG \
+              -e DEFAULT_BBR
+            echo "::notice::TCP BBR + fq dikonfigurasi (built-in, default=bbr)"
+          else
+            echo "enable_bbr=false: konfigurasi TCP dibiarkan seperti defconfig tree"
+          fi
+
+          # --- BORE scheduler ---
+          # Terbukti ikut dikompilasi di build sebelumnya (kernel/sched/bore.o). Di sini hanya dipastikan opsi Kconfig-nya
+          # menyala (bila source menyediakan simbolnya) dan diverifikasi sesudah olddefconfig.
+          echo "== Jejak BORE di tree =="
+          ls kernel/sched/bore.c kernel/sched/bore.h include/linux/sched/bore.h 2>/dev/null || true
+          git grep -nE '^config[[:space:]]+SCHED_BORE' -- 'Kconfig*' '*/Kconfig*' || echo "(tidak ada simbol Kconfig SCHED_BORE)"
+          grep -E '^(# )?CONFIG_SCHED_BORE([= ]|$)' out/.config || echo "(CONFIG_SCHED_BORE tidak ada di defconfig)"
+          BORE_KCONFIG=0
+          if [ "$BORE_ENABLE" = "true" ]; then
+            if has_sym SCHED_BORE; then
+              BORE_KCONFIG=1
+              scripts/config --file out/.config -e SCHED_BORE
+              echo "::notice::CONFIG_SCHED_BORE dinyalakan"
+            elif [ -f kernel/sched/bore.c ] && git grep -q 'bore\.o' -- kernel/sched/Makefile; then
+              echo "::notice::BORE ada di source (kernel/sched/bore.c) dan dibangun tanpa simbol Kconfig terpisah; tidak ada opsi yang perlu dinyalakan"
+            else
+              echo "::error::BORE tidak ditemukan di source tree ini (tidak ada Kconfig SCHED_BORE maupun kernel/sched/bore.c). Matikan input enable_bore atau pakai branch yang membawa BORE."
+              exit 1
+            fi
+          fi
+
+          # --- Maple I/O scheduler (built-in) ---
+          if [ "$MAPLE_ENABLE" = "true" ]; then
+            # simbol DEFAULT_* berada di dalam blok choice (diberi indentasi), jadi dicari dengan spasi di awal baris
+            hs_io() { git grep -qE "^[[:space:]]*config[[:space:]]+$1[[:space:]]*\$" -- block/Kconfig.iosched; }
+            hs_io IOSCHED_MAPLE || { echo "::error::Simbol IOSCHED_MAPLE tidak ada di Kconfig (langkah porting Maple tidak berjalan?)"; exit 1; }
+            scripts/config --file out/.config -e IOSCHED_MAPLE
+            if [ "$MAPLE_DEFAULT" = "true" ] && [ "${MAPLE_DEFAULT_OK:-false}" = "true" ] && hs_io DEFAULT_MAPLE; then
+              for d in DEFAULT_NOOP DEFAULT_DEADLINE DEFAULT_CFQ DEFAULT_MQ_DEADLINE DEFAULT_BFQ DEFAULT_KYBER DEFAULT_SIO DEFAULT_ZEN; do
+                if hs_io "$d"; then scripts/config --file out/.config -d "$d"; fi
+              done
+              scripts/config --file out/.config -e DEFAULT_MAPLE
+            fi
+            echo "== Opsi I/O scheduler di defconfig tree (sesudah perubahan Maple, sebelum olddefconfig) =="
+            grep -E '^(# )?CONFIG_(IOSCHED_[A-Z_]+|MQ_IOSCHED_[A-Z_]+|DEFAULT_[A-Z_]+|DEFAULT_IOSCHED)[= ]' out/.config || true
+          fi
+
+          # --- DroidSpaces (dari droidspaces.config) ---
+          if [ "$DROIDSPACES_ENABLE" = "true" ]; then
+            cat > /tmp/droidspaces.config <<'DSCFG'
+          CONFIG_SYSCTL=y
+          CONFIG_SYSVIPC=y
+          CONFIG_POSIX_MQUEUE=y
+          CONFIG_NAMESPACES=y
+          CONFIG_PID_NS=y
+          CONFIG_UTS_NS=y
+          CONFIG_IPC_NS=y
+          CONFIG_SECCOMP=y
+          CONFIG_SECCOMP_FILTER=y
+          CONFIG_CGROUPS=y
+          CONFIG_CGROUP_DEVICE=y
+          CONFIG_CGROUP_SCHED=y
+          CONFIG_FAIR_GROUP_SCHED=y
+          CONFIG_CGROUP_FREEZER=y
+          CONFIG_CGROUP_NET_PRIO=y
+          CONFIG_MEMCG=y
+          CONFIG_MEMCG_SWAP=y
+          CONFIG_CFS_BANDWIDTH=y
+          CONFIG_CGROUP_PIDS=y
+          CONFIG_CPUSETS=y
+          CONFIG_CGROUP_CPUACCT=y
+          CONFIG_DEVTMPFS=y
+          CONFIG_OVERLAY_FS=y
+          CONFIG_TMPFS_POSIX_ACL=y
+          CONFIG_TMPFS_XATTR=y
+          CONFIG_FW_LOADER=y
+          CONFIG_FW_LOADER_USER_HELPER=y
+          CONFIG_FW_LOADER_COMPRESS=y
+          CONFIG_NET_NS=y
+          CONFIG_VETH=y
+          CONFIG_BRIDGE=y
+          CONFIG_NETFILTER=y
+          CONFIG_BRIDGE_NETFILTER=y
+          CONFIG_NETFILTER_ADVANCED=y
+          CONFIG_NF_CONNTRACK=y
+          CONFIG_IP_NF_IPTABLES=y
+          CONFIG_IP_NF_FILTER=y
+          CONFIG_NF_NAT=y
+          CONFIG_NF_TABLES=y
+          CONFIG_IP_NF_TARGET_MASQUERADE=y
+          CONFIG_NETFILTER_XT_TARGET_MASQUERADE=y
+          CONFIG_NETFILTER_XT_TARGET_TCPMSS=y
+          CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y
+          CONFIG_NF_CONNTRACK_NETLINK=y
+          CONFIG_NF_NAT_REDIRECT=y
+          CONFIG_IP_ADVANCED_ROUTER=y
+          CONFIG_IP_MULTIPLE_TABLES=y
+          CONFIG_NF_CONNTRACK_IPV4=y
+          CONFIG_NF_NAT_IPV4=y
+          CONFIG_IP_NF_NAT=y
+          CONFIG_IPV6=y
+          CONFIG_IPV6_MULTIPLE_TABLES=y
+          CONFIG_IP6_NF_IPTABLES=y
+          CONFIG_IP6_NF_FILTER=y
+          CONFIG_IP6_NF_MANGLE=y
+          CONFIG_IP6_NF_NAT=y
+          CONFIG_IP6_NF_TARGET_MASQUERADE=y
+          CONFIG_NF_CONNTRACK_IPV6=y
+          CONFIG_NF_NAT_IPV6=y
+          CONFIG_MACVLAN=y
+          CONFIG_ANDROID_PARANOID_NETWORK=n
+          CONFIG_USER_NS=y
+          CONFIG_NETFILTER_XT_MATCH_COMMENT=y
+          CONFIG_NETFILTER_XT_MATCH_STATE=y
+          CONFIG_NETFILTER_XT_MATCH_CONNTRACK=y
+          CONFIG_NETFILTER_XT_MATCH_MULTIPORT=y
+          CONFIG_NETFILTER_XT_MATCH_HL=y
+          CONFIG_IP_NF_TARGET_REJECT=y
+          CONFIG_IP6_NF_TARGET_REJECT=y
+          CONFIG_NETFILTER_XT_TARGET_LOG=y
+          CONFIG_IP_NF_TARGET_ULOG=y
+          CONFIG_NETFILTER_XT_MATCH_RECENT=y
+          CONFIG_NETFILTER_XT_MATCH_LIMIT=y
+          CONFIG_NETFILTER_XT_MATCH_HASHLIMIT=y
+          CONFIG_NETFILTER_XT_MATCH_OWNER=y
+          CONFIG_NETFILTER_XT_MATCH_PKTTYPE=y
+          CONFIG_NETFILTER_XT_MATCH_MARK=y
+          CONFIG_NETFILTER_XT_TARGET_MARK=y
+          CONFIG_IP_SET=y
+          CONFIG_IP_SET_HASH_IP=y
+          CONFIG_IP_SET_HASH_NET=y
+          CONFIG_NETFILTER_XT_SET=y
+          CONFIG_NETFILTER_NETLINK_QUEUE=y
+          CONFIG_NETFILTER_NETLINK_LOG=y
+          CONFIG_NETFILTER_XT_TARGET_NFLOG=y
+          DSCFG
+            while IFS== read -r k v; do
+              if [ "$v" = "y" ]; then scripts/config --file out/.config -e "${k#CONFIG_}"
+              else scripts/config --file out/.config -d "${k#CONFIG_}"; fi
+            done < /tmp/droidspaces.config
+          fi
+
+          # --- Reflex governor + SSG (whyred) ---
+          if [ "$REFLEX_SSG_ENABLE" = "true" ]; then
+            scripts/config --file out/.config -e BLK_CGROUP \
+              -e CPU_FREQ_GOV_REFLEX -e MQ_IOSCHED_SSG -e MQ_IOSCHED_SSG_CGROUP
+          fi
+
           make "${MAKE_ARGS[@]}" olddefconfig 2>&1 | tee -a ../build.log
+
+          if [ "$REFLEX_SSG_ENABLE" = "true" ]; then
+            for o in CPU_FREQ_GOV_REFLEX MQ_IOSCHED_SSG MQ_IOSCHED_SSG_CGROUP; do
+              grep -q "^CONFIG_${o}=y" out/.config || { echo "::error::CONFIG_${o} tidak aktif setelah olddefconfig"; exit 1; }
+              echo "OK      CONFIG_${o}=y"
+            done
+            # Uji kompilasi cepat sebelum build penuh
+            make "${MAKE_ARGS[@]}" prepare 2>&1 | tee -a ../build.log | tail -5
+            RFX="$(git ls-files '*cpufreq_reflex.c' | head -1)"
+            make "${MAKE_ARGS[@]}" "${RFX%.c}.o" block/ssg-iosched.o block/ssg-cgroup.o 2>&1 | tee -a ../build.log \
+              || { echo "::error::Reflex/SSG gagal dikompilasi (lihat error di atas)"; exit 1; }
+          fi
+          if [ "$DROIDSPACES_ENABLE" = "true" ]; then
+            echo "== Opsi DroidSpaces yang tidak terpasang (tidak ada di 4.19 / dependensi) =="
+            while IFS== read -r k v; do
+              if [ "$v" = "y" ]; then grep -q "^$k=y" out/.config || echo "  $k"
+              else ! grep -q "^$k=y" out/.config || echo "  $k masih aktif"; fi
+            done < /tmp/droidspaces.config
+            for o in SYSVIPC POSIX_MQUEUE PID_NS IPC_NS NET_NS USER_NS DEVTMPFS VETH BRIDGE OVERLAY_FS CGROUP_DEVICE CGROUP_PIDS MEMCG; do
+              grep -q "^CONFIG_${o}=y" out/.config || { echo "::error::CONFIG_${o} (DroidSpaces) tidak aktif"; exit 1; }
+            done
+          fi
+
+          KR="$(make -s "${MAKE_ARGS[@]}" kernelrelease | tail -1)"
+          KRB="$(printf '%s' "$KR" | wc -c)"
+          [ "$KRB" -le 64 ] || { echo "::error::uname -r '$KR' = $KRB byte (maks 64; huruf Jepang = 3 byte). Pendekkan kernel_name."; exit 1; }
 
           echo "== Opsi panic di .config FINAL =="
           grep -E '^(# )?CONFIG_(PANIC_ON_OOPS(_VALUE)?|PANIC_TIMEOUT|BOOTPARAM_SOFTLOCKUP_PANIC|BOOTPARAM_HUNG_TASK_PANIC|BOOTPARAM_HARDLOCKUP_PANIC)[= ]' out/.config || true
@@ -2265,11 +3509,60 @@ jobs:
           for sym in $SELHIDE_SYMS; do
             grep -q "^CONFIG_${sym}=y" out/.config && echo "OK      CONFIG_${sym}=y" || echo "::warning::CONFIG_${sym} tidak aktif setelah olddefconfig (dependensi tidak terpenuhi)"
           done
+          if [ "$MAYA_MERGE" = "true" ]; then
+            for sym in $MAYA_SYNC_SYMS; do
+              grep -q "^CONFIG_${sym}=y" out/.config && echo "OK      CONFIG_${sym}=y (Maya)" \
+                || { echo "::error::CONFIG_${sym} (Maya) tidak aktif di out/.config setelah olddefconfig"; exit 1; }
+            done
+          fi
           if [ "$NOMOUNT_ENABLE" = "true" ]; then
             grep -q '^CONFIG_NOMOUNT=y' out/.config \
               || { echo "::error::CONFIG_NOMOUNT tidak aktif di out/.config"; grep -E '^(# )?CONFIG_(NOMOUNT|KEYS)' out/.config || true; cat fs/nomount/Kconfig || true; exit 1; }
             echo "OK      CONFIG_NOMOUNT=y"
           fi
+          # --- Verifikasi BBR + BORE di .config FINAL ---
+          echo "== TCP / BORE di .config FINAL =="
+          grep -E '^(# )?CONFIG_(TCP_CONG_ADVANCED|TCP_CONG_BBR|TCP_CONG_WESTWOOD|TCP_CONG_CUBIC|NET_SCH_FQ|NET_SCH_FQ_CODEL|DEFAULT_BBR|DEFAULT_WESTWOOD|DEFAULT_RENO|DEFAULT_CUBIC|DEFAULT_TCP_CONG|SCHED_BORE)[= ]' out/.config || true
+          if [ "$BBR_ENABLE" = "true" ]; then
+            for o in CONFIG_TCP_CONG_ADVANCED CONFIG_TCP_CONG_BBR CONFIG_NET_SCH_FQ CONFIG_DEFAULT_BBR; do
+              if grep -q "^${o}=y" out/.config; then echo "OK      ${o}=y"
+              else echo "::error::${o} tidak aktif setelah olddefconfig (dependensi Kconfig tidak terpenuhi)"; MISSING=1; fi
+            done
+            if grep -q '^CONFIG_DEFAULT_TCP_CONG="bbr"' out/.config; then
+              echo "OK      CONFIG_DEFAULT_TCP_CONG=\"bbr\""
+            else
+              echo "::error::CONFIG_DEFAULT_TCP_CONG bukan \"bbr\" (nilai: $(grep '^CONFIG_DEFAULT_TCP_CONG' out/.config))"; MISSING=1
+            fi
+          fi
+          if [ "$BORE_ENABLE" = "true" ] && [ "${BORE_KCONFIG:-0}" = "1" ]; then
+            if grep -q '^CONFIG_SCHED_BORE=y' out/.config; then echo "OK      CONFIG_SCHED_BORE=y"
+            else echo "::error::CONFIG_SCHED_BORE tidak aktif setelah olddefconfig"; MISSING=1; fi
+          fi
+          if [ "$MAPLE_ENABLE" = "true" ]; then
+            echo "== I/O scheduler di .config FINAL =="
+            grep -E '^(# )?CONFIG_(IOSCHED_[A-Z_]+|MQ_IOSCHED_[A-Z_]+|DEFAULT_[A-Z_]+|DEFAULT_IOSCHED)[= ]' out/.config || true
+            if grep -q '^CONFIG_IOSCHED_MAPLE=y' out/.config; then echo "OK      CONFIG_IOSCHED_MAPLE=y"
+            else echo "::error::CONFIG_IOSCHED_MAPLE tidak aktif setelah olddefconfig"; MISSING=1; fi
+            if [ "$MAPLE_DEFAULT" = "true" ]; then
+              if grep -q '^CONFIG_DEFAULT_IOSCHED="maple"' out/.config; then echo "OK      CONFIG_DEFAULT_IOSCHED=\"maple\""
+              else echo "::warning::CONFIG_DEFAULT_IOSCHED bukan maple ($(grep '^CONFIG_DEFAULT_IOSCHED' out/.config)); maple tetap ada, pilih lewat sysfs"; fi
+            fi
+          fi
+          if [ "$MISSING" -ne 0 ]; then
+            echo "::error::Verifikasi BBR/BORE/Maple gagal (lihat baris error di atas)."
+            exit 1
+          fi
+          # --- Uji cepat kompilasi Maple (hemat build penuh 30+ menit bila API tree tidak cocok) ---
+          if [ "$MAPLE_ENABLE" = "true" ]; then
+            echo "== Uji kompilasi block/maple-iosched.o =="
+            make "${MAKE_ARGS[@]}" prepare 2>&1 | tee -a ../build.log | tail -5
+            if ! make "${MAKE_ARGS[@]}" block/maple-iosched.o 2>&1 | tee -a ../build.log; then
+              echo "::error::block/maple-iosched.c gagal dikompilasi terhadap tree ini (lihat error di atas). Kirim log ini untuk menyesuaikan Maple."
+              exit 1
+            fi
+            echo "::notice::block/maple-iosched.o lolos kompilasi"
+          fi
+
           echo "== Opsi MEMCG / PSI / shrinker / LTO di build ini =="
           grep -E '^(# )?CONFIG_(MEMCG[A-Z_]*|PSI|ANDROID_SIMPLE_LMK|ANDROID_LOW_MEMORY_KILLER|MODULES|KPROBES|FTRACE|TRACEPOINTS)[= ]' out/.config || true
 
@@ -2305,6 +3598,8 @@ jobs:
             echo "- BakaSU: \`${KSU_LABEL:-$KSU_REF}\` (commit \`${KSU_COMMIT:0:8}\`), SELinux: \`${KSU_SEL_NOTE}\`, hook: \`${KSU_HOOK_MODE}\`, versi driver: \`${KSU_DRV_VERSION}\` (manager versionCode \`${KSU_MGR_CODE}\`)"
             echo "- NoMount: \`${NOMOUNT_ENABLE}\` (\`${NOMOUNT_TAG}\`)"
             echo "- SUSFS: \`${SUSFS_ENABLE}\` (\`${SUSFS_VER:-tidak}\`, sisi-KernelSU: \`${SUSFS_GLUE:-tidak}\`), fgetpriority: \`${FGP_ENABLE}\` (\`${FGP_COMMIT:0:8}\`)"
+            echo "- TCP default: \`$(sed -n 's/^CONFIG_DEFAULT_TCP_CONG=\"\(.*\)\"/\1/p' out/.config)\`, BBR: \`$(grep -q '^CONFIG_TCP_CONG_BBR=y' out/.config && echo aktif || echo mati)\`, fq: \`$(grep -q '^CONFIG_NET_SCH_FQ=y' out/.config && echo aktif || echo mati)\`, BORE: \`$([ -f kernel/sched/bore.c ] && echo ada || echo tidak-ada)\`"
+            echo "- Maple I/O: \`${MAPLE_ENABLE}\` (default: \`$(sed -n 's/^CONFIG_DEFAULT_IOSCHED=\"\(.*\)\"/\1/p' out/.config)\`)"
             echo "- LTO akhir: \`${LTO_FINAL}\`, MEMCG: \`$(grep -q '^CONFIG_MEMCG=y' out/.config && echo aktif || echo mati)\`, PSI: \`$(grep -q '^CONFIG_PSI=y' out/.config && echo aktif || echo mati)\`, Simple LMK: \`$(grep -q '^CONFIG_ANDROID_SIMPLE_LMK=y' out/.config && echo aktif || echo mati)\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -2325,6 +3620,36 @@ jobs:
             *) echo "::error::kernel.release '${KREL}' tidak berakhiran '${KERNEL_LOCALVERSION}'"; exit 1 ;;
           esac
           ls -lh out/arch/arm64/boot/ || true
+
+      - name: Verifikasi BBR + BORE ikut ter-link di kernel
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          if [ "$BBR_ENABLE" = "true" ]; then
+            for f in net/ipv4/tcp_bbr.o net/sched/sch_fq.o; do
+              test -f "out/$f" || { echo "::error::out/$f tidak ada: BBR/fq tidak ikut dikompilasi"; exit 1; }
+              echo "OK      out/$f"
+            done
+            grep -qE ' [a-zA-Z] (tcp_bbr_cong_ops|bbr_init)$' out/System.map \
+              && echo "OK      simbol tcp_bbr_cong_ops/bbr_init ada di System.map" \
+              || { echo "::error::simbol BBR tidak ada di System.map"; exit 1; }
+          fi
+          if [ "$BORE_ENABLE" = "true" ]; then
+            test -f out/kernel/sched/bore.o || { echo "::error::out/kernel/sched/bore.o tidak ada: BORE tidak ikut dikompilasi"; exit 1; }
+            echo "OK      out/kernel/sched/bore.o"
+          fi
+          echo "::notice::BBR=${BBR_ENABLE}, BORE=${BORE_ENABLE} terverifikasi di hasil build"
+
+      - name: Verifikasi Maple ikut ter-link di kernel
+        if: ${{ env.MAPLE_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          test -f out/block/maple-iosched.o || { echo "::error::out/block/maple-iosched.o tidak ada: Maple tidak ikut dikompilasi"; exit 1; }
+          grep -qE ' [a-zA-Z] (maple_init_queue|iosched_maple)$' out/System.map \
+            && echo "OK      simbol Maple ada di System.map" \
+            || { echo "::error::simbol Maple tidak ada di System.map"; exit 1; }
+          echo "::notice::Maple I/O scheduler terverifikasi di hasil build. Di ponsel: cat /sys/block/mmcblk0/queue/scheduler"
 
       - name: Diagnosis BakaSU (informasi, tidak menggagalkan build)
         working-directory: kernel
@@ -2464,7 +3789,9 @@ jobs:
           STV="$(echo "$KREL" | grep -oE -- '-st[0-9]+' | head -1 | tr -d '-' || true)"
           [ -n "$STV" ] || STV="st${ST_VERSION}"
           echo "Versi di nama zip: ${CIPV:-tanpa-cip} ${STV} (uname -r: ${KREL})"
-          ZIP="${{ inputs.kernel_name }}-${VER}${CIPV:+-$CIPV}-${STV}-whyred-BakaSU-${KSU_LABEL}$([ "$NOMOUNT_ENABLE" = true ] && echo -NoMount)$([ "$SUSFS_ENABLE" = true ] && echo "-SUSFS-${SUSFS_VER:-}")$([ "$FGP_ENABLE" = true ] && echo -fgp)-LTO-${LTO_FINAL:-none}-$(date +%Y%m%d-%H%M).zip"
+          # GitHub mengubah nama aset non-ASCII, jadi nama file zip memakai romaji
+          ZNAME="$(printf '%s' "${{ inputs.kernel_name }}" | sed 's/かいぜん/Kaizen/g' | LC_ALL=C tr -cd 'A-Za-z0-9._-')"
+          ZIP="${ZNAME:-kernel}-${VER}${CIPV:+-$CIPV}-${STV}-whyred-BakaSU-${KSU_LABEL}$([ "$NOMOUNT_ENABLE" = true ] && echo -NoMount)$([ "$SUSFS_ENABLE" = true ] && echo "-SUSFS-${SUSFS_VER:-}")$([ "$FGP_ENABLE" = true ] && echo -fgp)$([ "$MAPLE_ENABLE" = true ] && echo -Maple)-LTO-${LTO_FINAL:-none}-$(date +%Y%m%d-%H%M).zip"
           (cd ak3 && zip -r9 "../$ZIP" . -x '*.git*')
           echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
           sha256sum "$ZIP"
@@ -2513,4 +3840,4 @@ jobs:
           gh release create "$TAG" "${{ steps.pack.outputs.zip }}" \
             --repo "${{ github.repository }}" \
             --title "${{ inputs.kernel_name }} $TAG" \
-            --notes "Versi source: st${ST_VERSION}. Maya Kernel cherry-pick: ${MAYA_MERGE}. LTO: ${LTO_FINAL:-none}. Kernel whyred dari ${{ inputs.kernel_repo }} (${{ inputs.kernel_branch }}) + upstream CIP merge: ${CIP_MERGED:-tidak} ${CIP_COMMIT:+@ ${CIP_COMMIT:0:8}} + BakaSU ${KSU_LABEL:-$KSU_REF} @ ${KSU_COMMIT:0:8} (SELinux: ${KSU_SEL_NOTE}, hook: ${KSU_HOOK_MODE}) + NoMount: ${NOMOUNT_ENABLE} (${NOMOUNT_TAG}, built-in) + SUSFS: ${SUSFS_ENABLE} (${SUSFS_VER:-tidak}, sisi-KernelSU: ${SUSFS_GLUE:-tidak}) + fgetpriority: ${FGP_ENABLE} (${FGP_COMMIT:0:8}, built-in). Versi driver ${KSU_DRV_VERSION} = manager versionCode ${KSU_MGR_CODE}. Manager: BakaSU v4.2.0-rc3 (com.resukisu.resukisu, versionCode ${KSU_MGR_CODE}) dari https://github.com/Baka-SU/BakaSU; sertifikat manager diperiksa terhadap driver."
+            --notes "Versi source: st${ST_VERSION}. Maya Kernel cherry-pick: ${MAYA_MERGE}. LTO: ${LTO_FINAL:-none}. Kernel whyred dari ${{ inputs.kernel_repo }} (${{ inputs.kernel_branch }}) + upstream CIP merge: ${CIP_MERGED:-tidak} ${CIP_COMMIT:+@ ${CIP_COMMIT:0:8}} + BakaSU ${KSU_LABEL:-$KSU_REF} @ ${KSU_COMMIT:0:8} (SELinux: ${KSU_SEL_NOTE}, hook: ${KSU_HOOK_MODE}) + NoMount: ${NOMOUNT_ENABLE} (${NOMOUNT_TAG}, built-in) + SUSFS: ${SUSFS_ENABLE} (${SUSFS_VER:-tidak}, sisi-KernelSU: ${SUSFS_GLUE:-tidak}) + fgetpriority: ${FGP_ENABLE} (${FGP_COMMIT:0:8}, built-in) + Maple I/O: ${MAPLE_ENABLE}. Versi driver ${KSU_DRV_VERSION} = manager versionCode ${KSU_MGR_CODE}. Manager: BakaSU v4.2.0-rc3 (com.resukisu.resukisu, versionCode ${KSU_MGR_CODE}) dari https://github.com/Baka-SU/BakaSU; sertifikat manager diperiksa terhadap driver."
