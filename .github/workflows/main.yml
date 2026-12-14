@@ -629,6 +629,45 @@ jobs:
           done
           echo "::notice::Reflex + SSG ter-backport"
 
+      - name: Perbaiki label unthrottle_throttle yang hilang (kernel/sched/fair.c)
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          python3 - <<'PYFAIR'
+          import re, sys
+          path = "kernel/sched/fair.c"
+          src = open(path, encoding="utf-8", errors="surrogateescape").read()
+          m = re.search(r'^(?:static )?void unthrottle_cfs_rq\([^;{]*\)\s*\{.*?^\}', src, re.M | re.S)
+          if not m:
+              sys.exit("::error::unthrottle_cfs_rq() tidak ditemukan di " + path)
+          body = m.group(0)
+          if "goto unthrottle_throttle;" not in body or re.search(r'^unthrottle_throttle:', body, re.M):
+              print("Label sudah lengkap, tidak ada yang diubah")
+              sys.exit(0)
+          lines = body.split("\n")
+          calls = [i for i, l in enumerate(lines) if "add_nr_running(rq," in l]
+          if len(calls) != 1:
+              print(body)
+              sys.exit("::error::pola add_nr_running() tidak sesuai dugaan; kirim keluaran ini")
+          i = calls[0]
+          guard = next((j for j in range(i, max(i - 6, -1), -1)
+                        if re.match(r'\tif \(!se\)', lines[j])), None)
+          if guard is not None:
+              # goto selalu terjadi saat se != NULL, jadi blok if (!se) tetap terlewati
+              pos = guard
+          else:
+              pos = i + 1
+              while lines[pos].startswith("\twalt_"):
+                  pos += 1
+          lines.insert(pos, "unthrottle_throttle:")
+          new = "\n".join(lines)
+          src = src[:m.start()] + new + src[m.end():]
+          open(path, "w", encoding="utf-8", errors="surrogateescape").write(src)
+          print("== unthrottle_cfs_rq() sesudah diperbaiki ==")
+          print(new)
+          PYFAIR
+          git diff --stat -- kernel/sched/fair.c
+
       - name: Perbaikan cgroup noprefix (DroidSpaces) + panic xt_qtaguid
         working-directory: kernel
         run: |
