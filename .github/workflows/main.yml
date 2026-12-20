@@ -5,7 +5,8 @@ name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple
 #            selinux_hide_expand versi lavender (skrip tertanam, hunk inode_setxattr via jangkar) | merge tag CAF LA.UM.12.2.1.r1-04000-sdm660.0
 #            sesudah merge CIP + langkah verifikasi (input merge_caf; tag di env CAF_TAG) | NoMount v2.4.0 dengan retry unduh + cek struktur |
 #            Maya memory tuning (RystX) + LZO-RLE zram + backport CodeLinaro c9 (input maya_mem_commits) + verifikasi LZO-RLE dan ZRAM/kompresor.
-#            BakaSU manager 35337 (ksud 4.2.0-rc3-166-g07ca95c7, dipin) tetap. Audit zram lz4kd/lz4kdr whyred tetap dipertahankan.
+#            BakaSU manager 35337 (ksud 4.2.0-rc3-166-g07ca95c7, dipin) tetap. Langkah audit zram lz4kd/lz4kdr khusus whyred dihapus: backends[] zcomp.c
+#            sudah memuat lz4kd/lz4kdr, dan kompresor diverifikasi oleh langkah 'Verifikasi ZRAM + kompresor' (sama dengan lavender).
 #            Batas 25 input workflow_dispatch: cip_commit dan susfs_kernel_patch dipindah ke env (CIP_PIN, SUSFS_KERNEL_PATCH) untuk memberi
 #            tempat merge_caf dan maya_mem_commits.
 # Jalankan dari tab Actions -> "Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple" -> Run workflow
@@ -197,10 +198,6 @@ env:
   # guard konteks privileged (ksu/magisk/lsposed/adbroot/kp, dll.) dari UID aplikasi + tanpa "-dirty" di KSU_COMMIT_SHA. 'false' untuk mematikan.
   SELINUX_HIDE_EXPAND: 'true'
 
-  # --- zram lz4kd / lz4kdr (Maya) ---
-  # keep = biarkan default tree; lz4kd / lz4kdr / lz4 = ubah default_compressor di zram_drv.c (hati-hati: bila algoritma gagal
-  # terdaftar, zram tidak bisa dibuat sama sekali. Aman dipakai setelah log build menunjukkan "zram lz4kd/lz4kdr OK").
-  ZRAM_DEFAULT_COMP: keep
   # Identitas manager BakaSU v4.2.0-rc3 versionCode 35337 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU size 0x377 sha256 d3469712...; sama dengan APK 35292-35337)
   KSU_MANAGER_PKG: com.resukisu.resukisu
   KSU_MANAGER_CERT_SIZE: "0x377"
@@ -939,98 +936,6 @@ jobs:
             while read -r C; do [ -n "$C" ] && git log -1 --format='- `%h` %an: %s' "$C"; done < /tmp/mm-picked.txt
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::${PICKED} commit Maya (memory/LZO-RLE/c9) terintegrasi"
-
-      - name: Audit + perbaiki zram lz4kd/lz4kdr (crypto, zcomp backends, default)
-        if: ${{ env.MAYA_MERGE == 'true' }}
-        working-directory: kernel
-        run: |
-          set -eo pipefail
-          git config user.name "ci"; git config user.email "ci@local"
-          python3 - <<'PYZRAM'
-          import os, re, subprocess, sys
-
-          def die(m):
-              print("::error::" + m); sys.exit(1)
-
-          def rd(p):
-              return open(p, encoding="utf-8", errors="surrogateescape").read()
-
-          def wr(p, t):
-              open(p, "w", encoding="utf-8", errors="surrogateescape").write(t)
-
-          files = [f for f in subprocess.check_output(["git", "ls-files"]).decode("utf-8", "replace").split("\n") if f]
-          lz = [f for f in files if re.search(r"lz4k", f, re.I)]
-          srcs = [f for f in lz if f.endswith(".c")]
-          print("== Berkas lz4k* di tree ==")
-          for f in lz:
-              print("  " + f)
-          if not srcs:
-              die("Tidak ada sumber lz4k*/lz4kd* di tree: commit Maya zram lz4kd (7058745) tidak membawa kodenya, atau cherry-pick-nya dilewati. Kirim log langkah 'Integrasikan commit Maya Kernel'.")
-
-          # 1) nama algoritma yang BENAR-BENAR didaftarkan ke crypto API
-          names = set()
-          for f in srcs:
-              t = rd(f)
-              names |= set(re.findall(r'\.cra_name\s*=\s*"([^"]+)"', t))
-          names = {n for n in names if re.fullmatch(r"lz4k[a-z0-9]*", n)}
-          if not names:
-              for f in srcs:
-                  if re.search(r"crypto_register_(alg|scomp|acomp)", rd(f)):
-                      names |= set(re.findall(r'"(lz4k[a-z0-9]*)"', rd(f)))
-          print("== Algoritma crypto lz4k* terdaftar:", sorted(names) or "(tidak ada)")
-          if not names:
-              die("Tidak ada algoritma lz4k* yang didaftarkan lewat crypto API (cra_name tidak ditemukan).")
-          for need in ("lz4kd", "lz4kdr"):
-              if need not in names:
-                  print("::warning::algoritma '%s' tidak terdaftar oleh sumber lz4k* di tree ini (terdaftar: %s)" % (need, ", ".join(sorted(names))))
-
-          # 2) zcomp.c: daftar backends[] harus memuat nama itu, kalau tidak 'comp_algorithm' tidak menampilkan/menerima lz4kd
-          p = "drivers/block/zram/zcomp.c"
-          s = rd(p)
-          m = re.search(r"(static const char \* const backends\[\]\s*=\s*\{)(.*?)(\n\tNULL\n\};)", s, re.S)
-          if not m:
-              print(s[:3000])
-              die("array backends[] di zcomp.c tidak ditemukan dalam bentuk yang diduga; kirim isi blok di atas.")
-          body = m.group(2)
-          guards = {"lz4kd": "CONFIG_CRYPTO_LZ4KD", "lz4kdr": "CONFIG_CRYPTO_LZ4KDR"}
-          missing = [n for n in sorted(names) if '"%s"' % n not in body]
-          if missing:
-              add = ""
-              for n in missing:
-                  g = guards.get(n)
-                  if g:
-                      add += "#if IS_ENABLED(%s)\n\t\"%s\",\n#endif\n" % (g, n)
-                  else:
-                      add += "\t\"%s\",\n" % n
-              s = s[:m.start(2)] + body + "\n" + add.rstrip("\n") + s[m.start(3):]
-              wr(p, s)
-              print("::notice::zcomp.c: backends[] ditambah: " + ", ".join(missing))
-          else:
-              print("OK      zcomp.c: backends[] sudah memuat " + ", ".join(sorted(names)))
-          print("== backends[] sekarang ==")
-          print(re.search(r"static const char \* const backends\[\].*?\n\};", rd(p), re.S).group(0))
-
-          # 3) default compressor (opsional, env ZRAM_DEFAULT_COMP)
-          dc = os.environ.get("ZRAM_DEFAULT_COMP", "keep").strip()
-          if dc and dc != "keep":
-              if dc not in names and dc not in ("lz4", "lzo", "lzo-rle", "zstd"):
-                  die("ZRAM_DEFAULT_COMP='%s' bukan algoritma yang dikenal (terdaftar: %s)" % (dc, ", ".join(sorted(names))))
-              z = "drivers/block/zram/zram_drv.c"
-              t = rd(z)
-              t2, k = re.subn(r'(static const char \*default_compressor\s*=\s*)"[^"]*"', r'\1"%s"' % dc, t)
-              if k != 1:
-                  die("deklarasi default_compressor tidak ditemukan tepat satu kali di zram_drv.c (ditemukan %d)" % k)
-              wr(z, t2)
-              print("::notice::zram default compressor diubah ke '%s'" % dc)
-          else:
-              print("default compressor zram: tidak diubah (ZRAM_DEFAULT_COMP=keep)")
-          PYZRAM
-          echo "== Kconfig terkait =="
-          git grep -nE 'config (ZRAM|CRYPTO_LZ4K|CRYPTO_LZ4KD|CRYPTO_LZ4KDR|ZSMALLOC)\b|depends on|select' -- drivers/block/zram/Kconfig | head -30 || true
-          git grep -nE '^config CRYPTO_LZ4K' -- '*Kconfig*' || true
-          git add -A
-          git diff --cached --quiet || git commit -q -m "zram: register lz4kd/lz4kdr backends (audit)"
-          git diff --stat HEAD~1 -- drivers/block/zram crypto lib 2>/dev/null | tail -5 || true
 
       - name: Perbaiki label unthrottle_throttle yang hilang (kernel/sched/fair.c)
         working-directory: kernel
@@ -4686,33 +4591,6 @@ jobs:
             echo "- cek di HP: \`cat /sys/block/zram0/comp_algorithm\`"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::ZRAM + kompresor terverifikasi. Di HP: cat /sys/block/zram0/comp_algorithm"
-
-      - name: Verifikasi zram lz4kd/lz4kdr ikut ter-link di kernel
-        if: ${{ env.MAYA_MERGE == 'true' }}
-        working-directory: kernel
-        run: |
-          set +e
-          BAD=0
-          for o in ZRAM ZSMALLOC CRYPTO_LZ4 CRYPTO_LZ4KD CRYPTO_LZ4KDR; do
-            if grep -q "^CONFIG_${o}=y" out/.config; then echo "OK      CONFIG_${o}=y"
-            else echo "::error::CONFIG_${o} tidak aktif di .config final"; BAD=1; fi
-          done
-          grep -E '^CONFIG_(ZRAM[A-Z_]*|ZSMALLOC|CRYPTO_LZ4[A-Z0-9_]*|LZ4[A-Z_]*)=' out/.config
-          echo "== objek lz4k* yang dikompilasi =="
-          OBJS="$(find out -name '*lz4k*.o' -not -name '*.mod.o' 2>/dev/null)"
-          echo "$OBJS" | head -20
-          [ -n "$OBJS" ] || { echo "::error::tidak ada objek lz4k* yang dikompilasi"; BAD=1; }
-          echo "== simbol lz4k* di System.map =="
-          grep -iE 'lz4k' out/System.map | head -30
-          [ "$(grep -ciE 'lz4k' out/System.map)" -ge 1 ] || { echo "::error::tidak ada simbol lz4k* di System.map (tidak ter-link)"; BAD=1; }
-          echo "== nama algoritma di image (cra_name / backends[]) =="
-          strings -a -n 5 out/vmlinux 2>/dev/null | grep -xE 'lz4kd|lz4kdr' | sort | uniq -c
-          [ "$(strings -a -n 5 out/vmlinux 2>/dev/null | grep -cxE 'lz4kd|lz4kdr')" -ge 1 ] || { echo "::error::string 'lz4kd'/'lz4kdr' tidak ada di vmlinux"; BAD=1; }
-          if [ "$BAD" = 0 ]; then
-            echo "::notice::zram lz4kd/lz4kdr OK. Di ponsel: cat /sys/block/zram0/comp_algorithm lalu echo lz4kd > /sys/block/zram0/comp_algorithm (sebelum disksize)"
-          else
-            exit 1
-          fi
 
       - name: Diagnosis BakaSU (informasi, tidak menggagalkan build)
         working-directory: kernel
