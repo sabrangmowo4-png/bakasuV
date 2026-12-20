@@ -4305,9 +4305,11 @@ jobs:
           # --- zram + lz4kd/lz4kdr (Maya): nyalakan seluruh rantai dependensinya (built-in, kernel ini tanpa modul) ---
           if [ "$MAYA_MERGE" = "true" ]; then
             scripts/config --file out/.config \
-              -e SWAP -e ZSMALLOC -e ZRAM -e CRYPTO -e CRYPTO_LZ4 -e CRYPTO_LZ4HC \
+              -e SWAP -e ZSMALLOC -e ZRAM -e CRYPTO -e CRYPTO_LZ4 \
               -e CRYPTO_LZ4KD -e CRYPTO_LZ4KDR
-            echo "::notice::zram: ZRAM, ZSMALLOC, CRYPTO_LZ4, CRYPTO_LZ4HC, CRYPTO_LZ4KD, CRYPTO_LZ4KDR dinyalakan"
+            # CRYPTO_LZ4HC sengaja tidak dinyalakan: crypto/lz4hc.c memakai LZ4HC_DEFAULT_CLEVEL yang tidak ada di lz4.h tree ini (build gagal).
+            scripts/config --file out/.config -d CRYPTO_LZ4HC
+            echo "::notice::zram: ZRAM, ZSMALLOC, CRYPTO_LZ4, CRYPTO_LZ4KD, CRYPTO_LZ4KDR dinyalakan (LZ4HC dimatikan)"
           fi
 
           make "${MAKE_ARGS[@]}" olddefconfig 2>&1 | tee -a ../build.log
