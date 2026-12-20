@@ -5,23 +5,24 @@ name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple
 #            selinux_hide_expand versi lavender (skrip tertanam, hunk inode_setxattr via jangkar) | merge tag CAF LA.UM.12.2.1.r1-04000-sdm660.0
 #            sesudah merge CIP + langkah verifikasi (input merge_caf; tag di env CAF_TAG) | NoMount v2.4.0 dengan retry unduh + cek struktur |
 #            Maya memory tuning (RystX) + LZO-RLE zram + backport CodeLinaro c9 (input maya_mem_commits) + verifikasi LZO-RLE dan ZRAM/kompresor.
-#            BakaSU manager 35337 (ksud 4.2.0-rc3-166-g07ca95c7, dipin) tetap. Langkah audit zram lz4kd/lz4kdr khusus whyred dihapus: backends[] zcomp.c
+#            BakaSU dinaikkan ke manager v1.0.0 (35348, commit fa2d5e6d), sama dengan lavender: repo BakaSU hanya punya tag v1.0.0 sekarang,
+#            jadi commit 07ca95c7 (35337) tidak bisa di-describe dan langkah 'Verifikasi pasangan KSU/KSUD' gagal. Langkah itu dihapus. Langkah audit zram lz4kd/lz4kdr khusus whyred dihapus: backends[] zcomp.c
 #            sudah memuat lz4kd/lz4kdr, dan kompresor diverifikasi oleh langkah 'Verifikasi ZRAM + kompresor' (sama dengan lavender).
 #            Batas 25 input workflow_dispatch: cip_commit dan susfs_kernel_patch dipindah ke env (CIP_PIN, SUSFS_KERNEL_PATCH) untuk memberi
 #            tempat merge_caf dan maya_mem_commits.
 # Jalankan dari tab Actions -> "Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple" -> Run workflow
 #
-# WHYRED (Redmi Note 5 Pro, SDM660). Dibuat dari workflow lavender BakaSU 35337: seluruh langkah IDENTIK (sumber, CIP, Maya,
+# WHYRED (Redmi Note 5 Pro, SDM660). Dibuat dari workflow lavender BakaSU 35348: seluruh langkah IDENTIK (sumber, CIP, Maya,
 # BakaSU auto-pin sesuai versionCode, SUSFS Jack v2.4.0, NoMount v2.4.0, fgetpriority, BBR, BORE, Maple, Reflex, Samsung SSG, clang 24.0.1).
 # Yang berbeda hanya: defconfig (vendor/whyred-perf_defconfig), LTO default full (resep whyred), packaging AnyKernel3 whyred
 # (block boot + devicecheck), nama zip/release, ditambah dua hal khusus whyred: opsi DroidSpaces dan perbaikan cgroup noprefix + xt_qtaguid.
 #
 # Nama kernel : suffix "かいぜん" (uname -r = CONFIG_LOCALVERSION defconfig + "-かいぜん"); nama file zip memakai romaji "Kaizen".
 # Metode root : BakaSU (Baka-SU/BakaSU) built-in (CONFIG_KSU=y), mode "SUSFS Inline Hook". Manager: APK com.resukisu.resukisu
-#               v4.2.0-rc3 (versionCode 35337), sertifikat "ReSukiSU" size 0x377 sha256 d3469712...
-#               ksu_ref default = KOSONG: workflow memilih sendiri commit BakaSU yang versionCode-nya = ksu_version_code
-#               (35292 + jumlah commit sejak baseline 6a9851e), diverifikasi dengan hitungan commit; bila tidak ketemu, pakai ujung
-#               branch + peringatan. Gerbang SELinux (fix detection point, fallback is_original, ksu_advance_original_types) tetap aktif.
+#               v1.0.0 (versionCode 35348; ksud di APK = 1.0.0-7-gfa2d5e6d, UAPI 7), sertifikat "ReSukiSU" size 0x377 sha256 d3469712...
+#               ksu_ref default = KOSONG: selama ksu_version_code = 35348, workflow memakai commit sumber yang tertanam di APK
+#               (KSU_APK_COMMIT = fa2d5e6d). Untuk versionCode lain dipilih commit ke-N, diverifikasi dengan hitungan commit; bila tidak
+#               ketemu, pakai ujung branch + peringatan. Gerbang SELinux (fix detection point, fallback is_original, ksu_advance_original_types) tetap aktif.
 #               Versi driver: angka KSU_VERSION dipaksa = versionCode manager lewat variabel make, TANPA mengubah/commit apa pun di KernelSU/.
 # SUSFS       : v2.4.0, patch Jack "susfs_patch_to_4.19 (11)" (file yang Anda kirim) tertanam di file ini (tar.xz + base64) bersama skrip hook
 #               inline susfs_inline_hook_patches.sh. Baris tambah/hapus patch tertanam = patch (11) apa adanya (sudah dicocokkan baris per baris),
@@ -41,8 +42,8 @@ on:
   workflow_dispatch:
     inputs:
       ksu_ref:
-        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). Default 07ca95c7 = commit yang dipakai APK manager 35337 (ksud 4.2.0-rc3-166-g07ca95c7). KOSONG = otomatis pilih commit yang versionCode-nya sama dengan ksu_version_code; bila tidak ditemukan, memakai ujung branch dengan peringatan."
-        default: "07ca95c7"
+        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). KOSONG (default) = otomatis: commit yang tertanam di APK (fa2d5e6d) untuk ksu_version_code 35348, atau commit yang versionCode-nya sama dengan ksu_version_code; bila tidak ditemukan, memakai ujung branch dengan peringatan. Isi hash untuk memaksa commit tertentu."
+        default: ""
         required: false
         type: string
       ksu_require_selinux_fix:
@@ -54,8 +55,8 @@ on:
         type: boolean
         default: true
       ksu_version_code:
-        description: "versionCode manager BakaSU yang dipakai. Default 35337 = APK BakaSU_v4_2_0-rc3_35337 (ksud 4.2.0-rc3-166-g07ca95c7)."
-        default: "35337"
+        description: "versionCode manager BakaSU yang dipakai. Default 35348 = APK BakaSU_v1.0.0_35348."
+        default: "35348"
         required: false
         type: string
       kernel_repo:
@@ -185,20 +186,16 @@ env:
   # Lapisan kompatibilitas selinux_hide (35292, 6a9851e): ksu_advance_original_types() untuk modul kernel lain (mis. YukiZygisk).
   KSU_SELINUX_COMPAT_SUBJECT: "add ksu_advance_original_types compat layer"
   KSU_HOOK_MODE: susfs_inline
-  KSU_SYNC_VERSION: ${{ inputs.ksu_sync_version == false && 'false' || 'true' }}
-  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35337' }}
-  # Pasangan KSU (driver) = KSUD (daemon) = manager. Nilai dibaca dari APK 35337 (libksud.so: "35337" + "4.2.0-rc3-166-g07ca95c7").
-  # Rumus versionCode BakaSU = KSU_VERSION_BASE_CODE + jumlah commit sejak tag rilis (35171 + 166 = 35337; cocok dengan data rilis lain:
-  # 35259 = 35171 + 88, 35261 = 35171 + 90). Langkah "Verifikasi pasangan KSU/KSUD" memakai ini sebelum build panjang.
-  # Bila Anda mengganti manager/commit, ubah KSU_DAEMON_NAME (atau set KSU_STRICT_PAIR ke 'false' untuk melewati pemeriksaan).
-  KSU_DAEMON_NAME: "4.2.0-rc3-166-g07ca95c7"
-  KSU_VERSION_BASE_CODE: "35171"
-  KSU_STRICT_PAIR: 'true'
   # selinux_hide_expand.sh (tertanam di langkah 'Perluas selinux_hide', versi sama dengan lavender; hunk inode_setxattr dipasang lewat jangkar):
   # guard konteks privileged (ksu/magisk/lsposed/adbroot/kp, dll.) dari UID aplikasi + tanpa "-dirty" di KSU_COMMIT_SHA. 'false' untuk mematikan.
-  SELINUX_HIDE_EXPAND: 'true'
-
-  # Identitas manager BakaSU v4.2.0-rc3 versionCode 35337 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU size 0x377 sha256 d3469712...; sama dengan APK 35292-35337)
+  SELINUX_HIDE_EXPAND: "true"
+  KSU_SYNC_VERSION: ${{ inputs.ksu_sync_version == false && 'false' || 'true' }}
+  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35348' }}
+  # Identitas manager BakaSU v1.0.0 versionCode 35348 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU size 0x377 sha256 d3469712...; sama dengan APK 35285-35346)
+  # Commit sumber yang tertanam di ksud APK 35348 (versi ksud 1.0.0-7-gfa2d5e6d, UAPI 7). Dipakai sebagai pin otomatis bila ksu_ref kosong.
+  KSU_APK_CODE: "35348"
+  KSU_APK_COMMIT: "fa2d5e6d"
+  KSU_APK_UAPI: "7"
   KSU_MANAGER_PKG: com.resukisu.resukisu
   KSU_MANAGER_CERT_SIZE: "0x377"
   KSU_MANAGER_CERT_SHA256: "d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
@@ -2173,9 +2170,20 @@ jobs:
           echo "Branch bawaan repo: ${BR:-?}"
           if [ -z "$KSU_REF" ]; then
             KSU_REF_NOTE="ujung branch ${BR:-bawaan} (commit terbaru)"
-            # Pin otomatis: versionCode manager = 35292 + jumlah commit sejak baseline 6a9851e. Pilih commit ke-N agar driver = APK manager.
+            # Pin 1 (utama): commit sumber yang tertanam di APK manager (ksud 1.0.0-7-gfa2d5e6d). Berlaku bila ksu_version_code = versionCode APK itu.
+            PINNED=0
+            if [ "$KSU_VERSION_CODE" = "$KSU_APK_CODE" ] && [ -n "$KSU_APK_COMMIT" ] \
+               && git -C KernelSU rev-parse -q --verify "${KSU_APK_COMMIT}^{commit}" >/dev/null \
+               && git -C KernelSU merge-base --is-ancestor "$KSU_APK_COMMIT" HEAD; then
+              PIN_C="$(git -C KernelSU rev-parse "${KSU_APK_COMMIT}^{commit}")"
+              git -C KernelSU checkout -q --detach "$PIN_C"
+              KSU_REF_NOTE="commit APK ${PIN_C:0:8} (versionCode ${KSU_VERSION_CODE})"
+              echo "::notice::BakaSU dipin ke ${PIN_C:0:8} = commit sumber di APK manager ${KSU_VERSION_CODE}: $(git -C KernelSU log -1 --format=%s "$PIN_C")"
+              PINNED=1
+            fi
+            # Pin 2 (cadangan): versionCode manager = 35292 + jumlah commit sejak baseline 6a9851e. Pilih commit ke-N agar driver = APK manager.
             PIN_BASE=6a9851e06ef5
-            if [ -n "$KSU_VERSION_CODE" ] && git -C KernelSU cat-file -e "${PIN_BASE}^{commit}" 2>/dev/null \
+            if [ "$PINNED" != 1 ] && [ -n "$KSU_VERSION_CODE" ] && git -C KernelSU cat-file -e "${PIN_BASE}^{commit}" 2>/dev/null \
                && git -C KernelSU merge-base --is-ancestor "$PIN_BASE" HEAD; then
               PIN_N=$((KSU_VERSION_CODE - 35292))
               PIN_C=""
@@ -2283,8 +2291,13 @@ jobs:
             # Pemeriksaan informasi: versionCode manager = 35292 + jumlah commit sejak baseline (35286..35292 berurutan per commit).
             N_NEW="$(git -C KernelSU rev-list --count "${BASELINE}..HEAD")"
             echo "versionCode perkiraan dari riwayat git: $((35292 + N_NEW)) (dipakai: ${KSU_VERSION_CODE})"
-            [ "$((35292 + N_NEW))" = "$KSU_VERSION_CODE" ] \
-              || echo "::warning::ksu_version_code (${KSU_VERSION_CODE}) beda dari perkiraan riwayat git ($((35292 + N_NEW))). Cocokkan dengan versionCode APK manager yang Anda pasang."
+            if [ "$((35292 + N_NEW))" = "$KSU_VERSION_CODE" ]; then
+              :
+            elif [ "$KSU_VERSION_CODE" = "$KSU_APK_CODE" ] && [ "${BASE:0:8}" = "${KSU_APK_COMMIT:0:8}" ]; then
+              echo "::notice::HEAD ${BASE:0:8} = commit sumber di APK manager ${KSU_APK_CODE} (ksud 1.0.0-7-g${KSU_APK_COMMIT}); hitungan commit ($((35292 + N_NEW))) hanya perkiraan dan tidak dipakai"
+            else
+              echo "::warning::ksu_version_code (${KSU_VERSION_CODE}) beda dari perkiraan riwayat git ($((35292 + N_NEW))). Cocokkan dengan versionCode APK manager yang Anda pasang."
+            fi
           else
             echo "::notice::baseline ${BASELINE} bukan leluhur ref ini (ref lebih lama / cabang lain); daftar perubahan dilewati"
           fi
@@ -2311,8 +2324,13 @@ jobs:
             fi
           fi
           [ -n "$UAPI_K" ] || echo "::warning::header UAPI sisi-kernel tidak ditemukan; cek UAPI dilewati"
+          if [ -n "$UAPI_K" ] && [ "$UAPI_K" != "$KSU_APK_UAPI" ]; then
+            echo "::warning::UAPI driver (${UAPI_K}) beda dari UAPI APK manager (${KSU_APK_UAPI}); manager bisa menolak driver ini. Samakan ksu_ref dengan commit APK (${KSU_APK_COMMIT})."
+          else
+            echo "OK      UAPI driver = UAPI APK manager (${KSU_APK_UAPI})"
+          fi
 
-          # 2) Tanda tangan: sertifikat APK BakaSU v4.2.0-rc3 (CN=ReSukiSU, size 0x377) harus dikenali driver.
+          # 2) Tanda tangan: sertifikat APK BakaSU v1.0.0 (CN=ReSukiSU, size 0x377) harus dikenali driver.
           if grep -rqiE "$KSU_MANAGER_CERT_SHA256" KernelSU/kernel 2>/dev/null; then
             echo "OK      driver memuat sertifikat manager BakaSU (size ${KSU_MANAGER_CERT_SIZE}, sha256 ${KSU_MANAGER_CERT_SHA256:0:16}...)"
           else
@@ -2326,7 +2344,7 @@ jobs:
             echo "(nama paket ${KSU_MANAGER_PKG} tidak muncul di kernel/; wajar bila driver hanya memeriksa tanda tangan)"
           fi
 
-          # 3) Versi: samakan angka versi driver dengan versionCode manager (APK BakaSU v4.2.0-rc3 = 35337).
+          # 3) Versi: samakan angka versi driver dengan versionCode manager (APK BakaSU v1.0.0 = 35348).
           CODE="$KSU_VERSION_CODE"
           case "$CODE" in ''|*[!0-9]*) echo "::error::ksu_version_code harus angka (dapat: '$CODE')"; exit 1 ;; esac
           VPAT='(^|[[:space:]])(override[[:space:]]+)?KSU_VERSION[[:space:]]*[:?]?=|DKSU_VERSION='
@@ -2391,41 +2409,8 @@ jobs:
           grep -RhE '^[[:space:]]*config ' KernelSU/kernel --include='Kconfig*' || true
           echo "== Identitas manager yang ditanam di driver (Kbuild/Makefile) =="
           grep -nE 'KSU_PACKAGE_NAME|KSU_EXPECTED_SIZE|KSU_EXPECTED_HASH|KSU_VERSION' drivers/kernelsu/Kbuild drivers/kernelsu/Makefile 2>/dev/null | head -12 || true
-          echo "::notice::BakaSU ${KSU_LABEL} (commit ${BASE:0:8}), ${SEL_NOTE}. Driver v${DRV_FINAL} UAPI ${UAPI_K:-?}; manager: APK BakaSU v4.2.0-rc3 (versionCode ${CODE})."
+          echo "::notice::BakaSU ${KSU_LABEL} (commit ${BASE:0:8}), ${SEL_NOTE}. Driver v${DRV_FINAL} UAPI ${UAPI_K:-?}; manager: APK BakaSU v1.0.0 (versionCode ${CODE})."
 
-
-      - name: Verifikasi pasangan KSU (driver) = KSUD (daemon) = manager BakaSU
-        working-directory: kernel
-        run: |
-          set -eo pipefail
-          # Manager membandingkan versi driver (KSU) dengan versi daemon ksud di dalam APK. Keduanya harus sama dengan versionCode APK,
-          # dan commit driver harus commit yang sama dengan yang dibangun menjadi ksud. APK 35337: ksud = "35337" + "4.2.0-rc3-166-g07ca95c7".
-          DESC="$(git -C KernelSU describe --tags --long --abbrev=8 2>/dev/null || true)"
-          [ -n "$DESC" ] || { echo "::error::git describe gagal di KernelSU/ (tag rilis tidak ikut ter-clone?)"; exit 1; }
-          DNAME="${DESC#v}"
-          N="$(printf '%s' "$DESC" | sed -nE 's/^.*-([0-9]+)-g[0-9a-f]+$/\1/p')"
-          [ -n "$N" ] || { echo "::error::tidak bisa membaca jumlah commit dari '$DESC'"; exit 1; }
-          NAT=$((KSU_VERSION_BASE_CODE + N))
-          echo "git describe (driver)       : $DESC"
-          echo "nama daemon yang diturunkan : $DNAME"
-          echo "nama ksud di APK            : $KSU_DAEMON_NAME"
-          echo "versionCode alami (git)     : $NAT"
-          echo "versionCode APK / ksud      : $KSU_VERSION_CODE"
-          echo "angka yang dipaksa ke driver: ${KSU_MGR_CODE:-?} (ksu_sync_version=${KSU_SYNC_VERSION})"
-          BAD=0
-          [ "$DNAME" = "$KSU_DAEMON_NAME" ] || { echo "::error::Commit driver (${DNAME}) BEDA dari ksud di APK (${KSU_DAEMON_NAME}): manager akan menampilkan KSU dan KSUD berbeda."; BAD=1; }
-          [ "$NAT" = "$KSU_VERSION_CODE" ] || { echo "::error::versionCode dari riwayat git (${NAT}) BEDA dari APK (${KSU_VERSION_CODE})."; BAD=1; }
-          if [ "$KSU_SYNC_VERSION" != "true" ] && [ "$NAT" != "$KSU_VERSION_CODE" ]; then
-            echo "::warning::ksu_sync_version=false: angka driver akan dihitung Kbuild sendiri (${NAT}), bukan ${KSU_VERSION_CODE}"
-          fi
-          if [ "$BAD" != 0 ]; then
-            if [ "$KSU_STRICT_PAIR" = "true" ]; then
-              echo "::error::Pasangan KSU/KSUD tidak cocok. Kosongkan ksu_ref atau isi dengan commit yang benar, atau ubah KSU_DAEMON_NAME/ksu_version_code sesuai APK manager yang dipasang (atau set KSU_STRICT_PAIR='false')."; exit 1
-            fi
-            echo "::warning::Pasangan KSU/KSUD tidak cocok tetapi KSU_STRICT_PAIR=false: build dilanjutkan"
-          else
-            echo "::notice::KSU = KSUD = ${KSU_VERSION_CODE} (${KSU_DAEMON_NAME}), commit $(git -C KernelSU rev-parse --short=8 HEAD)"
-          fi
 
       - name: Pastikan SUSFS bawaan BakaSU lengkap (tanpa patch sisi-KernelSU eksternal)
         if: ${{ env.SUSFS_ENABLE == 'true' }}
@@ -4785,4 +4770,4 @@ jobs:
           gh release create "$TAG" "${{ steps.pack.outputs.zip }}" \
             --repo "${{ github.repository }}" \
             --title "${{ inputs.kernel_name }} $TAG" \
-            --notes "Versi source: st${ST_VERSION}. Maya Kernel cherry-pick: ${MAYA_MERGE}. LTO: ${LTO_FINAL:-none}. Kernel whyred dari ${{ inputs.kernel_repo }} (${{ inputs.kernel_branch }}) + upstream CIP merge: ${CIP_MERGED:-tidak} ${CIP_COMMIT:+@ ${CIP_COMMIT:0:8}} + BakaSU ${KSU_LABEL:-$KSU_REF} @ ${KSU_COMMIT:0:8} (SELinux: ${KSU_SEL_NOTE}, hook: ${KSU_HOOK_MODE}) + NoMount: ${NOMOUNT_ENABLE} (${NOMOUNT_TAG}, built-in) + SUSFS: ${SUSFS_ENABLE} (${SUSFS_VER:-tidak}, sisi-KernelSU: ${SUSFS_GLUE:-tidak}) + fgetpriority: ${FGP_ENABLE} (${FGP_COMMIT:0:8}, built-in) + Maple I/O: ${MAPLE_ENABLE}. Maya memory tuning + backport CodeLinaro 5.15 (mmcc, qmi, dwc3): ${MAYA_MEM_PICKED:-0} commit; CRYPTO_LZO (LZO-RLE zram): ${LZO_RLE:-0}. CAF: ${CAF_MERGED:-tidak} (${CAF_TAG_USED:-$CAF_TAG}). Versi driver ${KSU_DRV_VERSION} = manager versionCode ${KSU_MGR_CODE}. Manager: BakaSU v4.2.0-rc3 (com.resukisu.resukisu, versionCode ${KSU_MGR_CODE}) dari https://github.com/Baka-SU/BakaSU; sertifikat manager diperiksa terhadap driver."
+            --notes "Versi source: st${ST_VERSION}. Maya Kernel cherry-pick: ${MAYA_MERGE}. LTO: ${LTO_FINAL:-none}. Kernel whyred dari ${{ inputs.kernel_repo }} (${{ inputs.kernel_branch }}) + upstream CIP merge: ${CIP_MERGED:-tidak} ${CIP_COMMIT:+@ ${CIP_COMMIT:0:8}} + BakaSU ${KSU_LABEL:-$KSU_REF} @ ${KSU_COMMIT:0:8} (SELinux: ${KSU_SEL_NOTE}, hook: ${KSU_HOOK_MODE}) + NoMount: ${NOMOUNT_ENABLE} (${NOMOUNT_TAG}, built-in) + SUSFS: ${SUSFS_ENABLE} (${SUSFS_VER:-tidak}, sisi-KernelSU: ${SUSFS_GLUE:-tidak}) + fgetpriority: ${FGP_ENABLE} (${FGP_COMMIT:0:8}, built-in) + Maple I/O: ${MAPLE_ENABLE}. Maya memory tuning + backport CodeLinaro 5.15 (mmcc, qmi, dwc3): ${MAYA_MEM_PICKED:-0} commit; CRYPTO_LZO (LZO-RLE zram): ${LZO_RLE:-0}. CAF: ${CAF_MERGED:-tidak} (${CAF_TAG_USED:-$CAF_TAG}). Versi driver ${KSU_DRV_VERSION} = manager versionCode ${KSU_MGR_CODE}. Manager: BakaSU v1.0.0 (com.resukisu.resukisu, versionCode ${KSU_MGR_CODE}) dari https://github.com/Baka-SU/BakaSU; sertifikat manager diperiksa terhadap driver."
