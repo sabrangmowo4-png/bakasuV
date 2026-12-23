@@ -3927,6 +3927,16 @@ jobs:
           fi
           git grep -n 'default-const-init-unsafe' -- . ':!*Makefile*' ':!*.mk' | head -5 || true
 
+      - name: Verifikasi dukungan OC di tree (overclock.cpu / overclock.gpu)
+        working-directory: kernel
+        run: |
+          for p in overclock.cpu overclock.gpu; do
+            grep -qF "__setup(\"${p}=\"" init/main.c \
+              || { echo "::error::init/main.c tidak punya parameter ${p}=, zip OC tidak akan berefek"; exit 1; }
+          done
+          echo "== Handler cmdline OC/UC (untuk diperiksa) =="
+          grep -n -B14 -E '__setup\("(over|under)clock\.' init/main.c
+
       - name: Build kernel
         working-directory: kernel
         # Nilai input dilewatkan lewat env (bukan ${{ }} di dalam run): blok run yang memuat ekspresi dibatasi 21000 karakter.
@@ -4711,6 +4721,28 @@ jobs:
           sed -i '/^dump_boot;/,/^write_boot;/{/^dump_boot;/b;/^write_boot;/b;d}' ak3/anykernel.sh
           if grep -Eq 'tuna|cpuctl' ak3/anykernel.sh; then echo "::error::contoh edit ramdisk AnyKernel3 masih ada"; grep -En 'tuna|cpuctl' ak3/anykernel.sh; exit 1; fi
 
+      - name: Tambahkan pilihan OC ke AnyKernel3
+        run: |
+          set -e
+          cat > oc.sh <<'OCSH'
+          # Pilihan OC dibaca dari NAMA FILE zip: nooc | cpuoc | gpuoc | selain itu = OC CPU+GPU
+          case "$(basename "$ZIPFILE" | tr 'A-Z' 'a-z')" in
+            *nooc*)  OC_CPU=0; OC_GPU=0 ;;
+            *cpuoc*) OC_CPU=1; OC_GPU=0 ;;
+            *gpuoc*) OC_CPU=0; OC_GPU=1 ;;
+            *)       OC_CPU=1; OC_GPU=1 ;;
+          esac
+          # Argumen kedua kosong = hapus entri lama dari cmdline
+          if [ "$OC_CPU" = 1 ]; then patch_cmdline "overclock.cpu" "overclock.cpu=1"; else patch_cmdline "overclock.cpu" ""; fi
+          if [ "$OC_GPU" = 1 ]; then patch_cmdline "overclock.gpu" "overclock.gpu=1"; else patch_cmdline "overclock.gpu" ""; fi
+          ui_print "OC CPU: $OC_CPU | OC GPU: $OC_GPU"
+          OCSH
+          awk 'NR==FNR{buf=buf $0 ORS; next} /^write_boot;/&&!done{printf "%s", buf; done=1} {print}' oc.sh ak3/anykernel.sh > anykernel.new
+          cat anykernel.new > ak3/anykernel.sh
+          grep -q 'overclock.gpu=1' ak3/anykernel.sh || { echo "::error::blok OC gagal disisipkan (write_boot; tidak ditemukan)"; exit 1; }
+          sh -n ak3/anykernel.sh
+          sed -n '/^dump_boot;/,/^write_boot;/p' ak3/anykernel.sh
+
       - name: Buat zip
         id: pack
         run: |
@@ -4723,7 +4755,7 @@ jobs:
           echo "Versi di nama zip: ${CIPV:-tanpa-cip} ${STV} (uname -r: ${KREL})"
           # GitHub mengubah nama aset non-ASCII, jadi nama file zip memakai romaji
           ZNAME="$(printf '%s' "${{ inputs.kernel_name }}" | sed 's/かいぜん/Kaizen/g' | LC_ALL=C tr -cd 'A-Za-z0-9._-')"
-          ZIP="${ZNAME:-kernel}-${VER}${CIPV:+-$CIPV}-${STV}-whyred-BakaSU-${KSU_LABEL}$([ "$NOMOUNT_ENABLE" = true ] && echo -NoMount)$([ "$SUSFS_ENABLE" = true ] && echo "-SUSFS-${SUSFS_VER:-}")$([ "$FGP_ENABLE" = true ] && echo -fgp)$([ "$MAPLE_ENABLE" = true ] && echo -Maple)-LTO-${LTO_FINAL:-none}-$(date +%Y%m%d-%H%M).zip"
+          ZIP="${ZNAME:-kernel}-${VER}${CIPV:+-$CIPV}-${STV}-whyred-BakaSU-${KSU_LABEL}$([ "$NOMOUNT_ENABLE" = true ] && echo -NoMount)$([ "$SUSFS_ENABLE" = true ] && echo "-SUSFS-${SUSFS_VER:-}")$([ "$FGP_ENABLE" = true ] && echo -fgp)$([ "$MAPLE_ENABLE" = true ] && echo -Maple)-LTO-${LTO_FINAL:-none}-OC-$(date +%Y%m%d-%H%M).zip"
           (cd ak3 && zip -r9 "../$ZIP" . -x '*.git*')
           echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
           sha256sum "$ZIP"
