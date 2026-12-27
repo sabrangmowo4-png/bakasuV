@@ -1,49 +1,19 @@
 name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple
 
 # Simpan file ini di: .github/workflows/bakasu-whyred.yml
-# PEMBARUAN: disamakan dengan workflow lavender / main:
-#            selinux_hide_expand versi lavender (skrip tertanam, hunk inode_setxattr via jangkar) | merge tag CAF LA.UM.12.2.1.r1-04000-sdm660.0
-#            sesudah merge CIP + langkah verifikasi (input merge_caf; tag di env CAF_TAG) | NoMount v2.4.0 dengan retry unduh + cek struktur |
-#            Maya memory tuning (RystX) + LZO-RLE zram + backport CodeLinaro c9 (input maya_mem_commits) + verifikasi LZO-RLE dan ZRAM/kompresor.
-#            BakaSU dinaikkan ke manager v1.0.0 (35350, commit ed005f8d; sisi kernel/uapi identik dengan 35348 fa2d5e6d).
-#            Sebelumnya: dinaikkan ke manager v1.0.0 (35348, commit fa2d5e6d), sama dengan lavender: repo BakaSU hanya punya tag v1.0.0 sekarang,
-#            jadi commit 07ca95c7 (35337) tidak bisa di-describe dan langkah 'Verifikasi pasangan KSU/KSUD' gagal. Langkah itu dihapus. Langkah audit zram lz4kd/lz4kdr khusus whyred dihapus: backends[] zcomp.c
-#            sudah memuat lz4kd/lz4kdr, dan kompresor diverifikasi oleh langkah 'Verifikasi ZRAM + kompresor' (sama dengan lavender).
-#            Batas 25 input workflow_dispatch: cip_commit dan susfs_kernel_patch dipindah ke env (CIP_PIN, SUSFS_KERNEL_PATCH) untuk memberi
-#            tempat merge_caf dan maya_mem_commits.
-# Jalankan dari tab Actions -> "Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple" -> Run workflow
-#
-# WHYRED (Redmi Note 5 Pro, SDM660). Dibuat dari workflow lavender BakaSU 35350: seluruh langkah IDENTIK (sumber, CIP, Maya,
-# BakaSU auto-pin sesuai versionCode, SUSFS Jack v2.4.0, NoMount v2.4.0, fgetpriority, BBR, BORE, Maple, Reflex, Samsung SSG, clang 24.0.1).
-# Yang berbeda hanya: defconfig (vendor/whyred-perf_defconfig), LTO default full (resep whyred), packaging AnyKernel3 whyred
-# (block boot + devicecheck), nama zip/release, ditambah dua hal khusus whyred: opsi DroidSpaces dan perbaikan cgroup noprefix + xt_qtaguid.
-#
-# Nama kernel : suffix "かいぜん" (uname -r = CONFIG_LOCALVERSION defconfig + "-かいぜん"); nama file zip memakai romaji "Kaizen".
-# Metode root : BakaSU (Baka-SU/BakaSU) built-in (CONFIG_KSU=y), mode "SUSFS Inline Hook". Manager: APK com.resukisu.resukisu
-#               v1.0.0 (versionCode 35350; ksud di APK = 1.0.0-9-ged005f8d, UAPI 7), sertifikat "ReSukiSU" size 0x377 sha256 d3469712...
-#               ksu_ref default = KOSONG: selama ksu_version_code = 35350, workflow memakai commit sumber yang tertanam di APK
-#               (KSU_APK_COMMIT = ed005f8d). Untuk versionCode lain dipilih commit ke-N, diverifikasi dengan hitungan commit; bila tidak
-#               ketemu, pakai ujung branch + peringatan. Gerbang SELinux (fix detection point, fallback is_original, ksu_advance_original_types) tetap aktif.
-#               Versi driver: angka KSU_VERSION dipaksa = versionCode manager lewat variabel make, TANPA mengubah/commit apa pun di KernelSU/.
-# SUSFS       : v2.4.0, patch Jack "susfs_patch_to_4.19 (11)" (file yang Anda kirim) tertanam di file ini (tar.xz + base64) bersama skrip hook
-#               inline susfs_inline_hook_patches.sh. Baris tambah/hapus patch tertanam = patch (11) apa adanya (sudah dicocokkan baris per baris),
-#               hanya konteks hunk yang di-rebase ke tree CIP+Maya dan argumen vfsmnt di fs/namespace.c yang diadaptasi ke fc->source.
-#               Hunk newuname() (kernel/sys.c) dan scripts/kallsyms.c (HIDE_KSU_SUSFS_SYMBOLS) dipasang lewat jangkar kode.
-#               Sisi-KernelSU SUSFS = bawaan BakaSU.
-# Reflex + SSG : cherry-pick dari Maya Kernel (env REFLEX_SSG_*). Default governor/scheduler tidak diubah.
-# DroidSpaces  : opsi CONFIG dari droidspaces.config (env DROIDSPACES_ENABLE), diverifikasi di .config akhir. MEMCG/MEMCG_SWAP dilewati pada mode
-#               Simple LMK (default) karena bentrok; nyalakan input enable_memcg_psi bila butuh batas memori container.
-# Perbaikan    : fix_restore_cgroup_file_prefix_handling (cgroup noprefix) + fix_kernel_panic_in_xt_qtaguid, dipasang lewat jangkar.
-# fgetpriority : modul uid-filter aerath-stuff/fgetpriority, BUILT-IN. NoMount: v2.4.0 built-in (modul di perangkat harus v2.4.0).
-# Kernel base  : source tree di-merge dengan upstream CIP (linux-4.19.y-cip) SEBELUM patch lain, lalu bump localversion-st dan cherry-pick Maya.
-# Toolchain    : AOSP Clang r639965 (clang 24.0.1). LTO mengikuti input lto_mode (default full, fallback otomatis).
-# Maple I/O    : scheduler blk-mq "maple" (block/maple-iosched.c, tertanam), built-in, default.
+# WHYRED (Redmi Note 5 Pro, SDM636). Disamakan dengan workflow lavender BakaSU 35353: BakaSU 591cb528, SUSFS Jack, NoMount v2.4.0,
+# fgetpriority, CIP, CAF, Maya, re-noroi (ROCCET + BPF + lz4 1.11.1 + 118 perbaikan), BBRv3, ADIOS, Baseband-guard, Reflex,
+# Samsung SSG, BORE, Maple, DroidSpaces.
+# Khusus whyred: defconfig, LTO default full, packaging AnyKernel3 whyred, installer-whyred.zip.
+# Installer: pilihan UV/OV, energy model, OC/UC, ZRAM, dan CPU scheduler BORE aktif/mati (parameter boot sched_bore=).
+# WAJIB ada di root repo: bbrv3-whyred.patch, adios.c, installer-whyred.zip.
+# Manager: APK BakaSU v1.0.0 versionCode 35353.
 
 on:
   workflow_dispatch:
     inputs:
       ksu_ref:
-        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). KOSONG (default) = otomatis: commit yang tertanam di APK (ed005f8d) untuk ksu_version_code 35350, atau commit yang versionCode-nya sama dengan ksu_version_code; bila tidak ditemukan, memakai ujung branch dengan peringatan. Isi hash untuk memaksa commit tertentu."
+        description: "Hash commit / tag / branch BakaSU (Baka-SU/BakaSU). KOSONG (default) = otomatis: commit yang tertanam di APK (591cb528) untuk ksu_version_code 35353, atau commit yang versionCode-nya sama dengan ksu_version_code; bila tidak ditemukan, memakai ujung branch dengan peringatan. Isi hash untuk memaksa commit tertentu."
         default: ""
         required: false
         type: string
@@ -56,8 +26,8 @@ on:
         type: boolean
         default: true
       ksu_version_code:
-        description: "versionCode manager BakaSU yang dipakai. Default 35350 = APK BakaSU_v1.0.0_35350."
-        default: "35350"
+        description: "versionCode manager BakaSU yang dipakai. Default 35353 = APK BakaSU_v1.0.0_35353."
+        default: "35353"
         required: false
         type: string
       kernel_repo:
@@ -120,7 +90,7 @@ on:
         default: "be4ea47fa651c80a068e477d5a3627270b7bd683"
         type: string
       lto_mode:
-        description: "Mode LTO. full (default, resep whyred: Full LTO + Polly; jika ditolak Kconfig otomatis coba ThinLTO lalu tanpa LTO + diagnosis di log). thin = ThinLTO. none = tanpa LTO."
+        description: "Mode LTO. full (default whyred) = Full LTO + Polly; bila ditolak Kconfig otomatis coba ThinLTO lalu tanpa LTO. thin = ThinLTO. none = tanpa LTO."
         type: choice
         options: [full, thin, none]
         default: full
@@ -191,11 +161,11 @@ env:
   # guard konteks privileged (ksu/magisk/lsposed/adbroot/kp, dll.) dari UID aplikasi + tanpa "-dirty" di KSU_COMMIT_SHA. 'false' untuk mematikan.
   SELINUX_HIDE_EXPAND: "true"
   KSU_SYNC_VERSION: ${{ inputs.ksu_sync_version == false && 'false' || 'true' }}
-  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35350' }}
-  # Identitas manager BakaSU v1.0.0 versionCode 35350 (diekstrak dari APK: com.resukisu.resukisu, sertifikat v2 ReSukiSU size 0x377 sha256 d3469712...; sama dengan APK 35285-35350)
-  # Commit sumber yang tertanam di ksud APK 35350 (versi ksud 1.0.0-9-ged005f8d, UAPI 7). Dipakai sebagai pin otomatis bila ksu_ref kosong.
-  KSU_APK_CODE: "35350"
-  KSU_APK_COMMIT: "ed005f8d"
+  KSU_VERSION_CODE: ${{ inputs.ksu_version_code || '35353' }}
+  # Identitas manager BakaSU v1.0.0 versionCode 35353 (diekstrak dari APK 35353: com.resukisu.resukisu, sertifikat v2 ReSukiSU size 0x377 sha256 d3469712...; sama dengan APK 35285-35346)
+  # Commit sumber yang tertanam di ksud APK 35353 (versi ksud 1.0.0-12-g591cb528). Dipakai sebagai pin otomatis bila ksu_ref kosong.
+  KSU_APK_CODE: "35353"
+  KSU_APK_COMMIT: "591cb528"
   KSU_APK_UAPI: "7"
   KSU_MANAGER_PKG: com.resukisu.resukisu
   KSU_MANAGER_CERT_SIZE: "0x377"
@@ -206,6 +176,20 @@ env:
   MAPLE_ENABLE: ${{ inputs.enable_maple == false && 'false' || 'true' }}
   MAPLE_DEFAULT: 'true'
 
+  # --- Uji porting commit re-noroi (laporan saja). 'false' untuk mematikan. Urutan rentang: lama dulu. ---
+  PORT_PROBE: "false"
+  # Commit yang benar-benar dipasang. Kosongkan PORT_APPLY untuk mematikan. Grup yang gagal dibatalkan utuh.
+  PORT_APPLY: "roccet bpf"
+  PORT_BBR3: "true"
+  # ADIOS I/O scheduler (file adios.c di root repo). "false" untuk mematikan.
+  ADIOS_ENABLE: "true"
+  # Baseband-guard (LSM pelindung partisi). "false" untuk mematikan. Commit dikunci.
+  BBG_ENABLE: "true"
+  BBG_REF: "48d9fdea643bcb41d204541400e9d8656b97a54f"
+  PORT_PICKS_roccet: "eb4c6deaeecc e7792e357b57 9ea8acc64ae9 d4874cd3b5df"
+  PORT_PICKS_bpf: "93dce4de2bcf db9d5df42620 1927cda28f0a 81a6a96ef3a1"
+  PORT_REPO: https://github.com/re-noroi/kernel_sm8250
+  PORT_RANGES: "f93def9604dd3cb4e046a09ce923c9166f6e23c9..16521a6e2b43f694f0445212ccf0beaea8e8ce9d 16521a6e2b43f694f0445212ccf0beaea8e8ce9d..521f3a7d29d6b673eb48d772ce5d6b3678b68728"
   # --- Upstream CIP (merge ke tree sebelum patch lain) ---
   CIP_MERGE: ${{ inputs.merge_cip == false && 'false' || 'true' }}
   CIP_REPO: https://git.kernel.org/pub/scm/linux/kernel/git/cip/linux-cip.git
@@ -260,6 +244,29 @@ env:
   # Opsi CONFIG dari defconfig whyred (hasil commit di atas) yang ikut dibawa ke defconfig target; selain ini dicetak saja.
   MAYA_MEM_CFG_ALLOW: "^(ZRAM|ZSMALLOC|ZPOOL|ZSWAP|Z3FOLD|SWAP|FRONTSWAP|CLEANCACHE|CRYPTO_(LZO|LZ4|LZ4HC|ZSTD|842|DEFLATE)|LZO_|LZ4_|ZSTD_|LRU_GEN|KSM|COMPACTION|MIGRATION|TRANSPARENT_HUGEPAGE|PAGE_|HUGETLB|CMA)"
 
+  # --- Backport dari re-noroi/kernel_sm8250 (input workflow sudah 25/25, jadi diatur lewat env) ---
+  RN_REPO: https://github.com/re-noroi/kernel_sm8250
+  RN_TIP: 16521a6e2b43f694f0445212ccf0beaea8e8ce9d
+  RN_LZ4: 'true'     # lib/lz4 v1.11.1
+  RN_FIXES: 'true'   # 118 commit perbaikan (stabil/keamanan; 13 di antaranya jaringan dari rentang dc1defa..f93def9)
+  RN_FIX_COMMITS: >-
+    d42f46b31cf7 ea2ccdf62bfc 6c31a7c6c4d3 2289bfce7358 3911374495e7 a65d70f16a57 65da6a8ddfed fe2b31a4d220
+    45ca1bfceeab a93d552093f7 251f876f40d1 53869d0414dc 889f83467b60
+    69c537222053 53049232a0f7 80f73e432366 545c63dfc41f 5b9eb12ff3b7 2650e5b2251c 4273c75edbfa 636c3ba043d7
+    f10d65e2c2c5 06b7b665e9d9 e845e00b15db 5f369c915e27 9205b9aea02e 9e372e03c899 86b8cd34641f 9b95d9f02391
+    08bbd85d0372 8588d0e98041 691095e3844d 6912fda01a82 88be0bd5466a 449b91182844 1291029e6537 a261705d9e4b
+    f4f5e9525554 fd6274907928 57dbdf5cebf4 05a68fa7c522 9875294b086c 98c96e50eaba 8a3bf53b94e4 ee5fd528dbf8
+    3e682ddb77e4 a3249e804bed e5f77ee6ec9d 53a5343a72d3 5a93c132c791 8e3a6eb718fa 170ad9495574 bf5d7d7dd152
+    511a902f5168 f3143307a248 adbc1dff5b01 227d79c70365 743ed164cbe5 9d033faf6f99 796e7b361d64 b13e82fb3878
+    2743ae5e5cdb 513e4ce9ebf8 b4055a836732 8f5852d6c8ef bf0b66d9b5e3 6235c3c2b315 b10da4c743d6 8c08dbf8ae96
+    9b177f732151 d9f043ee4819 2bdb55031aa9 440ddc40f440 96e42b4be780 c5d71e73d481 c7c0f079b441 9b8500cea83e
+    ebcd004cea38 44d4e4e34eb0 0af19fee9924 4194de06e00a c314f02ad187 698ae2b995cb 4c2de1dbf561 ed3e16d262e7
+    515dcfbd7761 dd6256aaad06 109f25cf01c7 779e6e5a0f13 7be42c2081e1 81d498c64ae9 8e4dc6c6a454 b9de5a3df1f5
+    926c03981f4f df07a074e2b2 39ba17d015ca 5e4c1d916ec1 73681d825fee b8a45193c0e8 11e622479197 c4ee8dd94269
+    aec2ad1e692b d9e7324a8898 a4cd0b3c15db 26bdc8ae4697 caeaab09843f ee8d8791e9ba f3e397a78431 8b207310a5b0
+    318493c32952 ada4f2d67895 694961799dc3 e27fb4650706 e827d2ce51db b55905af22a5 e9b7e0369e16 679948b738b5
+    4f978d4ec72c
+
   # --- NoMount (built-in, di-pin ke tag rilis v2.4.0) ---
   NOMOUNT_TAG: v2.4.0
   NOMOUNT_ENABLE: ${{ inputs.enable_nomount == false && 'false' || 'true' }}
@@ -296,7 +303,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc bison flex libssl-dev libelf-dev ccache zip unzip \
             lz4 cpio xz-utils python3 curl git lld patch \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi device-tree-compiler
+          command -v fdtget >/dev/null || { echo "::error::fdtget tidak terpasang (paket device-tree-compiler)"; exit 1; }
 
       - name: Clone source kernel
         run: |
@@ -934,6 +942,93 @@ jobs:
             while read -r C; do [ -n "$C" ] && git log -1 --format='- `%h` %an: %s' "$C"; done < /tmp/mm-picked.txt
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::${PICKED} commit Maya (memory/LZO-RLE/c9) terintegrasi"
+
+      - name: Pasang commit re-noroi (ROCCET + perbaikan BPF)
+        if: ${{ env.PORT_APPLY != '' }}
+        working-directory: kernel
+        run: |
+          set -uo pipefail
+          git remote remove port 2>/dev/null || true
+          git remote add port "$PORT_REPO"
+          SHAS="$(for r in $PORT_RANGES; do echo "${r%%..*}"; echo "${r##*..}"; done | sort -u)"
+          git fetch --no-tags --filter=blob:none port $SHAS || { echo "::error::fetch $PORT_REPO gagal"; exit 1; }
+          g() { git -c user.name=port -c user.email=port@localhost "$@"; }
+          DONE=""
+          for grp in $PORT_APPLY; do
+            var="PORT_PICKS_${grp}"; start="$(git rev-parse HEAD)"; ok=1
+            for c in ${!var}; do
+              # konflik yang HANYA di net/ipv4/Makefile: pertahankan versi tree lalu tambahkan baris milik commit
+              if ! g cherry-pick -x "$c" && [ "$(git diff --name-only --diff-filter=U)" = net/ipv4/Makefile ]; then
+                git checkout --ours net/ipv4/Makefile
+                git show --format= "$c" -- net/ipv4/Makefile | grep '^+[^+]' | cut -c2- >> net/ipv4/Makefile
+                git add net/ipv4/Makefile
+                GIT_EDITOR=true g cherry-pick --continue || true
+              fi
+              if git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null || [ "$(git log -1 --format=%B | grep -c "cherry picked from commit $(git rev-parse "$c")")" = 0 ]; then
+                echo "::warning::grup ${grp} gagal di ${c}; seluruh grup dibatalkan"
+                git diff --name-only --diff-filter=U || true
+                git cherry-pick --abort 2>/dev/null || true
+                git reset --keep "$start" || exit 1
+                ok=0; break
+              fi
+            done
+            [ "$ok" = 1 ] && DONE="$DONE $grp"
+          done
+          echo "PORT_DONE=${DONE# }" >> "$GITHUB_ENV"
+          echo "### Commit re-noroi terpasang: ${DONE:-tidak ada}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pasang BBRv3 (bbrv3-whyred.patch dari root repo)
+        if: ${{ env.PORT_BBR3 == 'true' }}
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/bbrv3-whyred.patch"
+          curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/contents/bbrv3-whyred.patch?ref=${GITHUB_SHA}" -o "$P" \
+            || { echo "::error::bbrv3-whyred.patch belum diunggah ke root repo"; exit 1; }
+          git apply --check "$P" || { echo "::error::bbrv3-whyred.patch tidak cocok dengan source ini"; exit 1; }
+          git apply --index "$P"
+          git -c user.name=port -c user.email=port@localhost commit -qm "tcp: BBRv3"
+          echo "::notice::BBRv3 terpasang"
+
+      - name: Backport lz4 1.11.1 + perbaikan dari re-noroi/kernel_sm8250
+        if: ${{ env.RN_LZ4 == 'true' || env.RN_FIXES == 'true' }}
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          git config user.name "ci"; git config user.email "ci@local"
+          git remote remove renoroi 2>/dev/null || true
+          git remote add renoroi "$RN_REPO"
+          ok=0
+          for n in 1 2 3; do
+            if git fetch -q --no-tags --depth=1100 renoroi "$RN_TIP"; then ok=1; break; fi
+            echo "::warning::fetch $RN_REPO percobaan $n/3 gagal"; sleep $((n*15))
+          done
+          [ "$ok" = 1 ] || { echo "::error::gagal mengambil $RN_REPO"; exit 1; }
+
+          if [ "$RN_LZ4" = "true" ]; then
+            # Hanya lz4; lz4kd/lz4kdr dan memory tuning Maya tidak disentuh.
+            git checkout "$RN_TIP" -- lib/lz4 include/linux/lz4.h
+            git diff --cached --quiet || git commit -q -m "lz4: update to v1.11.1 (re-noroi ${RN_TIP:0:12})"
+            grep -qE '#define LZ4_VERSION_MINOR +11' lib/lz4/lz4.h || { echo "::error::lz4 bukan 1.11"; exit 1; }
+            echo "::notice::lib/lz4 diperbarui ke 1.11.1"
+          fi
+
+          if [ "$RN_FIXES" = "true" ]; then
+            picked=0; skipped=""
+            for C in $RN_FIX_COMMITS; do
+              if git cherry-pick -x "$C" >/tmp/rn-pick.log 2>&1; then picked=$((picked+1)); continue; fi
+              # konflik / sudah ada (mis. dari CIP/CAF): lewati, dicatat di ringkasan
+              git cherry-pick --abort 2>/dev/null || git reset -q --hard
+              skipped="$skipped $C"
+            done
+            echo "::notice::perbaikan diterapkan: $picked, dilewati: $(echo $skipped | wc -w)"
+            {
+              echo "### Backport re-noroi"
+              echo "- diterapkan: $picked"
+              for C in $skipped; do git log -1 --format='- dilewati: `%h` %s' "$C"; done
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Perbaiki label unthrottle_throttle yang hilang (kernel/sched/fair.c)
         working-directory: kernel
@@ -2171,7 +2266,7 @@ jobs:
           echo "Branch bawaan repo: ${BR:-?}"
           if [ -z "$KSU_REF" ]; then
             KSU_REF_NOTE="ujung branch ${BR:-bawaan} (commit terbaru)"
-            # Pin 1 (utama): commit sumber yang tertanam di APK manager (ksud 1.0.0-9-ged005f8d). Berlaku bila ksu_version_code = versionCode APK itu.
+            # Pin 1 (utama): commit sumber yang tertanam di APK manager (ksud 1.0.0-12-g591cb528). Berlaku bila ksu_version_code = versionCode APK itu.
             PINNED=0
             if [ "$KSU_VERSION_CODE" = "$KSU_APK_CODE" ] && [ -n "$KSU_APK_COMMIT" ] \
                && git -C KernelSU rev-parse -q --verify "${KSU_APK_COMMIT}^{commit}" >/dev/null \
@@ -2295,7 +2390,7 @@ jobs:
             if [ "$((35292 + N_NEW))" = "$KSU_VERSION_CODE" ]; then
               :
             elif [ "$KSU_VERSION_CODE" = "$KSU_APK_CODE" ] && [ "${BASE:0:8}" = "${KSU_APK_COMMIT:0:8}" ]; then
-              echo "::notice::HEAD ${BASE:0:8} = commit sumber di APK manager ${KSU_APK_CODE} (ksud 1.0.0-9-g${KSU_APK_COMMIT}); hitungan commit ($((35292 + N_NEW))) hanya perkiraan dan tidak dipakai"
+              echo "::notice::HEAD ${BASE:0:8} = commit sumber di APK manager ${KSU_APK_CODE} (ksud 1.0.0-7-g${KSU_APK_COMMIT}); hitungan commit ($((35292 + N_NEW))) hanya perkiraan dan tidak dipakai"
             else
               echo "::warning::ksu_version_code (${KSU_VERSION_CODE}) beda dari perkiraan riwayat git ($((35292 + N_NEW))). Cocokkan dengan versionCode APK manager yang Anda pasang."
             fi
@@ -2345,7 +2440,7 @@ jobs:
             echo "(nama paket ${KSU_MANAGER_PKG} tidak muncul di kernel/; wajar bila driver hanya memeriksa tanda tangan)"
           fi
 
-          # 3) Versi: samakan angka versi driver dengan versionCode manager (APK BakaSU v1.0.0 = 35350).
+          # 3) Versi: samakan angka versi driver dengan versionCode manager (APK BakaSU v1.0.0 = 35353).
           CODE="$KSU_VERSION_CODE"
           case "$CODE" in ''|*[!0-9]*) echo "::error::ksu_version_code harus angka (dapat: '$CODE')"; exit 1 ;; esac
           VPAT='(^|[[:space:]])(override[[:space:]]+)?KSU_VERSION[[:space:]]*[:?]?=|DKSU_VERSION='
@@ -3001,6 +3096,14 @@ jobs:
           echo "not applied; nothing to do"
           exit 0
           SELHIDE_SH_EOF
+          # Bila repo punya selinux_hide_expand.sh di root, pakai itu; bila tidak ada, pakai salinan tertanam di atas.
+          if curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" \
+               "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/contents/selinux_hide_expand.sh?ref=${GITHUB_SHA}" -o /tmp/selhide_repo.sh; then
+            cp /tmp/selhide_repo.sh /tmp/selinux_hide_expand.sh
+            echo "::notice::memakai selinux_hide_expand.sh dari repo"
+          else
+            echo "selinux_hide_expand.sh tidak ada di repo; memakai salinan tertanam"
+          fi
           chmod +x /tmp/selinux_hide_expand.sh
           K="$PWD/KernelSU"
           if /tmp/selinux_hide_expand.sh --check "$K"; then
@@ -3928,15 +4031,83 @@ jobs:
           fi
           git grep -n 'default-const-init-unsafe' -- . ':!*Makefile*' ':!*.mk' | head -5 || true
 
-      - name: Verifikasi dukungan OC di tree (overclock.cpu / overclock.gpu)
+      - name: Pasang ADIOS I/O scheduler (adios.c dari root repo)
+        if: ${{ env.ADIOS_ENABLE == 'true' }}
         working-directory: kernel
         run: |
-          for p in overclock.cpu overclock.gpu underclock.cpu; do
-            grep -qF "__setup(\"${p}=\"" init/main.c \
-              || { echo "::error::init/main.c tidak punya parameter ${p}=, zip OC tidak akan berefek"; exit 1; }
+          set -euo pipefail
+          curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/contents/adios.c?ref=${GITHUB_SHA}" -o block/adios-iosched.c \
+            || { echo "::error::adios.c belum diunggah ke root repo"; exit 1; }
+          grep -q 'elevator_name = "adios"' block/adios-iosched.c || { echo "::error::adios.c bukan source ADIOS"; exit 1; }
+          # Penyesuaian ke tree ini: completed_request menerima (rq, u64), dan "for (int i ...)" butuh gnu11
+          sed -i 's/^static void adios_completed_request(struct request \*rq) {/static void adios_completed_request(struct request *rq, u64 now_ns) {/' block/adios-iosched.c
+          grep -q 'adios_completed_request(struct request \*rq, u64 now_ns)' block/adios-iosched.c \
+            || { echo "::error::fungsi adios_completed_request tidak sesuai dugaan"; exit 1; }
+          if ! grep -q '^config MQ_IOSCHED_ADIOS' block/Kconfig.iosched; then
+            python3 - <<'PY'
+          p = 'block/Kconfig.iosched'
+          k = open(p).read()
+          blk = ('config MQ_IOSCHED_ADIOS\n'
+                 '\ttristate "Adaptive Deadline I/O scheduler (ADIOS)"\n'
+                 '\tdefault y\n\n')
+          i = k.rindex('\nendmenu') + 1
+          open(p, 'w').write(k[:i] + blk + k[i:])
+          PY
+            printf '\nCFLAGS_adios-iosched.o\t+= -std=gnu11\nobj-$(CONFIG_MQ_IOSCHED_ADIOS)\t+= adios-iosched.o\n' >> block/Makefile
+          fi
+
+      - name: Pasang Baseband-guard (LSM pelindung partisi)
+        if: ${{ env.BBG_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          command -v gawk >/dev/null 2>&1 || sudo apt-get install -y gawk
+          git clone -q https://github.com/vc-teahouse/Baseband-guard Baseband-guard
+          git -C Baseband-guard checkout -q "$BBG_REF"
+          sh Baseband-guard/setup.sh "$BBG_REF"
+          [ "$(git -C Baseband-guard rev-parse HEAD)" = "$BBG_REF" ] || { echo "::error::Baseband-guard tidak berada di $BBG_REF"; exit 1; }
+          grep -q 'baseband-guard/' security/Makefile && grep -q 'security/baseband-guard/Kconfig' security/Kconfig \
+            || { echo "::error::Baseband-guard tidak tersambung ke security/"; exit 1; }
+          # hanya bila tree punya CONFIG_LSM (backport); 4.19 asli tidak punya
+          if grep -qE '^config LSM$' security/Kconfig; then
+            sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
+          fi
+
+      - name: Parameter boot sched_bore= (pilihan BORE di installer)
+        if: ${{ env.BORE_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          p = 'kernel/sched/bore.c'
+          s = open(p).read()
+          if '__setup("sched_bore="' in s or 'early_param("sched_bore"' in s:
+              print('parameter sched_bore= sudah ada'); sys.exit(0)
+          m = re.search(r'^[^\n;=(]*\b(sched_bore|sysctl_sched_bore)\b[^\n;=(]*=\s*[^;\n]+;', s, re.M)
+          if not m:
+              print('::error::variabel sched_bore tidak ditemukan di bore.c; kirim log ini')
+              print('\n'.join(l for l in s.splitlines() if 'sched_bore' in l))
+              sys.exit(1)
+          v = m.group(1)
+          s += ("\n#include <linux/init.h>\n"
+                "static int __init bore_boot_setup(char *str)\n{\n"
+                "\tif (str[0] == '0')\n\t\t%s = 0;\n"
+                "\telse if (str[0] == '1')\n\t\t%s = 1;\n"
+                "\treturn 1;\n}\n"
+                '__setup("sched_bore=", bore_boot_setup);\n') % (v, v)
+          open(p, 'w').write(s)
+          print('::notice::parameter boot sched_bore= dipasang (variabel %s)' % v)
+          PY
+
+      - name: Verifikasi dukungan OC/UC, ZRAM resize, UV/OV di tree
+        working-directory: kernel
+        run: |
+          BAD=0
+          for p in overclock.cpu overclock.gpu underclock.cpu zram.resize qcom,custom-voltage-reduce qcom,custom-voltage-increase; do
+            if git grep -qF "$p" -- init drivers arch/arm64 kernel mm include; then echo "OK      $p"; else echo "::error::source tidak mendukung $p; opsi menu itu tidak akan berfungsi"; BAD=1; fi
           done
-          echo "== Handler cmdline OC/UC (untuk diperiksa) =="
-          grep -n -B14 -E '__setup\("(over|under)clock\.' init/main.c
+          [ "$BAD" = 0 ] || exit 1
 
       - name: Build kernel
         working-directory: kernel
@@ -4168,6 +4339,20 @@ jobs:
             echo "enable_bbr=false: konfigurasi TCP dibiarkan seperti defconfig tree"
           fi
 
+          # --- ROCCET (dipasang langkah re-noroi); default TCP tetap BBR ---
+          case " ${PORT_DONE:-} " in *" roccet "*)
+            scripts/config --file out/.config -e TCP_CONG_ADVANCED -e TCP_CONG_ROCCET ;;
+          esac
+
+          # --- mq-deadline (bawaan 4.19); tidak mengubah scheduler default ---
+          scripts/config --file out/.config -e MQ_IOSCHED_DEADLINE
+
+          # --- ADIOS; tidak mengubah scheduler default ---
+          if [ "${ADIOS_ENABLE:-}" = true ]; then scripts/config --file out/.config -e MQ_IOSCHED_ADIOS; fi
+
+          # --- Baseband-guard ---
+          if [ "${BBG_ENABLE:-}" = true ]; then scripts/config --file out/.config -e SECURITY -e BBG; fi
+
           # --- BORE scheduler ---
           # Terbukti ikut dikompilasi di build sebelumnya (kernel/sched/bore.o). Di sini hanya dipastikan opsi Kconfig-nya
           # menyala (bila source menyediakan simbolnya) dan diverifikasi sesudah olddefconfig.
@@ -4311,6 +4496,8 @@ jobs:
           if [ "$REFLEX_SSG_ENABLE" = "true" ]; then
             scripts/config --file out/.config -e BLK_CGROUP \
               -e CPU_FREQ_GOV_REFLEX -e MQ_IOSCHED_SSG -e MQ_IOSCHED_SSG_CGROUP
+            # SSG jadi scheduler default (sama dengan whyred). Commit SSG hanya mengubah defconfig whyred.
+            scripts/config --file out/.config -d BFQ_DEFAULT -d MQ_KYBER_DEFAULT -e MQ_SSG_DEFAULT
           fi
 
           # --- zram + lz4kd/lz4kdr (Maya): nyalakan seluruh rantai dependensinya (built-in, kernel ini tanpa modul) ---
@@ -4326,7 +4513,7 @@ jobs:
           make "${MAKE_ARGS[@]}" olddefconfig 2>&1 | tee -a ../build.log
 
           if [ "$REFLEX_SSG_ENABLE" = "true" ]; then
-            for o in CPU_FREQ_GOV_REFLEX MQ_IOSCHED_SSG MQ_IOSCHED_SSG_CGROUP; do
+            for o in CPU_FREQ_GOV_REFLEX MQ_IOSCHED_SSG MQ_IOSCHED_SSG_CGROUP MQ_SSG_DEFAULT; do
               grep -q "^CONFIG_${o}=y" out/.config || { echo "::error::CONFIG_${o} tidak aktif setelah olddefconfig"; exit 1; }
               echo "OK      CONFIG_${o}=y"
             done
@@ -4512,6 +4699,37 @@ jobs:
           esac
           ls -lh out/arch/arm64/boot/ || true
 
+      - name: Verifikasi mq-deadline ikut dikompilasi
+        working-directory: kernel
+        run: |
+          grep -q '^CONFIG_MQ_IOSCHED_DEADLINE=y' out/.config || { echo "::error::CONFIG_MQ_IOSCHED_DEADLINE tidak aktif"; exit 1; }
+          test -f out/block/mq-deadline.o || { echo "::error::mq-deadline.o tidak ada"; exit 1; }
+          echo "OK      mq-deadline ikut di kernel"
+
+      - name: Verifikasi ADIOS ikut dikompilasi
+        if: ${{ env.ADIOS_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          grep -q '^CONFIG_MQ_IOSCHED_ADIOS=y' out/.config || { echo "::error::CONFIG_MQ_IOSCHED_ADIOS tidak aktif"; exit 1; }
+          test -f out/block/adios-iosched.o || { echo "::error::adios-iosched.o tidak ada"; exit 1; }
+          echo "OK      ADIOS ikut di kernel"
+
+      - name: Verifikasi Baseband-guard ikut dikompilasi
+        if: ${{ env.BBG_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          grep -q '^CONFIG_BBG=y' out/.config || { echo "::error::CONFIG_BBG tidak aktif"; exit 1; }
+          test -f out/security/baseband-guard/baseband_guard.o || { echo "::error::baseband_guard.o tidak ada"; exit 1; }
+          echo "OK      Baseband-guard ikut di kernel"
+
+      - name: Verifikasi ROCCET ikut dikompilasi
+        if: ${{ contains(env.PORT_DONE, 'roccet') }}
+        working-directory: kernel
+        run: |
+          grep -q '^CONFIG_TCP_CONG_ROCCET=y' out/.config || { echo "::error::CONFIG_TCP_CONG_ROCCET tidak aktif"; exit 1; }
+          test -f out/net/ipv4/tcp_roccet.o || { echo "::error::tcp_roccet.o tidak ada"; exit 1; }
+          echo "OK      ROCCET ikut di kernel"
+
       - name: Verifikasi BBR + BORE ikut ter-link di kernel
         working-directory: kernel
         run: |
@@ -4541,6 +4759,18 @@ jobs:
             && echo "OK      simbol Maple ada di System.map" \
             || { echo "::error::simbol Maple tidak ada di System.map"; exit 1; }
           echo "::notice::Maple I/O scheduler terverifikasi di hasil build. Di ponsel: cat /sys/block/mmcblk0/queue/scheduler"
+
+      - name: Tampilkan BORE (CPU scheduler) di ringkasan
+        if: ${{ env.BORE_ENABLE == 'true' }}
+        working-directory: kernel
+        run: |
+          set -eo pipefail
+          grep -q 'sched_bore' out/System.map || echo "::warning::simbol sched_bore tidak terlihat di System.map; cek di HP"
+          {
+            echo "## CPU scheduler: BORE aktif"
+            echo "Cek di HP (root): \`cat /proc/sys/kernel/sched_bore\` (1 = aktif)"
+            echo "BORE adalah CPU scheduler, jadi tidak muncul di daftar I/O scheduler."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verifikasi LZO-RLE (zram) ikut ter-link di kernel
         if: ${{ env.LZO_RLE == '1' }}
@@ -4685,18 +4915,18 @@ jobs:
 
           # Pakai Image.gz-dtb jika ada, kalau tidak gabungkan Image.gz + dtb
           if [ -f "$BOOT/Image.gz-dtb" ]; then
-            cp "$BOOT/Image.gz-dtb" ak3/Image.gz-dtb
+            cp "$BOOT/Image.gz-dtb" /tmp/Image.gz-dtb
           elif [ -f "$BOOT/Image.gz" ]; then
             DTBS=$(find kernel/out/arch/arm64/boot/dts -name '*whyred*.dtb' | sort)
             [ -n "$DTBS" ] || { echo "DTB whyred tidak ditemukan"; exit 1; }
-            cat "$BOOT/Image.gz" $DTBS > ak3/Image.gz-dtb
+            cat "$BOOT/Image.gz" $DTBS > /tmp/Image.gz-dtb
           else
             echo "Kernel image tidak ditemukan"; exit 1
           fi
 
           # Konfigurasi anykernel.sh untuk Redmi Note 5 Pro (whyred)
           sed -i \
-            -e "s|^kernel.string=.*|kernel.string=${{ inputs.kernel_name }} by ${{ github.actor }}|" \
+            -e "s|^kernel.string=.*|kernel.string=${{ inputs.kernel_name }} (CPU scheduler: ${{ inputs.enable_bore == false && 'EAS' || 'BORE' }}) by ${{ github.actor }}|" \
             -e "s|^do.devicecheck=.*|do.devicecheck=1|" \
             -e "s|^do.modules=.*|do.modules=0|" \
             -e "s|^do.cleanup=.*|do.cleanup=1|" \
@@ -4722,7 +4952,6 @@ jobs:
           sed -i '/^dump_boot;/,/^write_boot;/{/^dump_boot;/b;/^write_boot;/b;d}' ak3/anykernel.sh
           if grep -Eq 'tuna|cpuctl' ak3/anykernel.sh; then echo "::error::contoh edit ramdisk AnyKernel3 masih ada"; grep -En 'tuna|cpuctl' ak3/anykernel.sh; exit 1; fi
 
-      # Hanya mengambil installer-whyred.zip di root repo (biner Aroma tidak bisa ditanam di file workflow)
       - name: Ambil installer-whyred.zip
         uses: actions/checkout@v5
         with:
@@ -4742,10 +4971,28 @@ jobs:
           echo "Versi di nama zip: ${CIPV:-tanpa-cip} ${STV} (uname -r: ${KREL})"
           # GitHub mengubah nama aset non-ASCII, jadi nama file zip memakai romaji
           ZNAME="$(printf '%s' "${{ inputs.kernel_name }}" | sed 's/かいぜん/Kaizen/g' | LC_ALL=C tr -cd 'A-Za-z0-9._-')"
-          ZIP="${ZNAME:-kernel}-${VER}${CIPV:+-$CIPV}-${STV}-whyred-BakaSU-${KSU_LABEL}$([ "$NOMOUNT_ENABLE" = true ] && echo -NoMount)$([ "$SUSFS_ENABLE" = true ] && echo "-SUSFS-${SUSFS_VER:-}")$([ "$FGP_ENABLE" = true ] && echo -fgp)$([ "$MAPLE_ENABLE" = true ] && echo -Maple)-LTO-${LTO_FINAL:-none}-OC-$(date +%Y%m%d-%H%M)"
-          # Dua zip: menu tombol (interactive) dan Aroma. Berkas installer ada di folder installer/ repo ini.
+          ZIP="${ZNAME:-kernel}-${VER}${CIPV:+-$CIPV}-${STV}-whyred$([ "$BORE_ENABLE" = true ] && echo -BORE)-BakaSU-${KSU_LABEL}$([ "$NOMOUNT_ENABLE" = true ] && echo -NoMount)$([ "$SUSFS_ENABLE" = true ] && echo "-SUSFS-${SUSFS_VER:-}")$([ "$FGP_ENABLE" = true ] && echo -fgp)$([ "$MAPLE_ENABLE" = true ] && echo -Maple)-LTO-${LTO_FINAL:-none}-$(date +%Y%m%d-%H%M).zip"
           [ -f installer-src/installer-whyred.zip ] || { echo "::error::installer-whyred.zip belum di-upload ke root repo"; exit 1; }
           unzip -qo installer-src/installer-whyred.zip -d installer-src
+          # Kernel dan dtb dipisah agar energy model / UV / OV bisa dipatch saat flash
+          cp kernel/out/arch/arm64/boot/Image.gz ak3/Image.gz
+          python3 installer-src/installer/splitdtb.py ak3/Image.gz /tmp/Image.gz-dtb ak3/kdtb
+          for d in ak3/kdtb/*.dtb; do
+            for n in 179c4000 179c8000; do
+              fdtget -l "$d" "/soc/cprh-ctrl@$n/thread@0" 2>/dev/null | grep -qx regulator || { echo "::error::node cprh-ctrl@$n tidak ada di $d; UV/OV tidak bisa dipakai"; exit 1; }
+            done
+          done
+          # Uji semua patch energy model pada salinan dtb, agar tidak gagal saat flash
+          for f in installer-src/installer/fdt/*.fdtp; do
+            for d in ak3/kdtb/*.dtb; do
+              cp "$d" /tmp/em-test.dtb
+              sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$f" > /tmp/em-test.txt
+              while read -r line; do
+                fdtput /tmp/em-test.dtb $line || { echo "::error::$(basename "$f") tidak cocok dengan $(basename "$d")"; exit 1; }
+              done < /tmp/em-test.txt
+            done
+          done
+          ZIP="${ZIP%.zip}"
           bash installer-src/installer/pack.sh ak3 "$ZIP"
           echo "zip_interactive=$ZIP-interactive.zip" >> "$GITHUB_OUTPUT"
           echo "zip_aroma=$ZIP-aroma.zip" >> "$GITHUB_OUTPUT"
@@ -4803,4 +5050,72 @@ jobs:
           gh release create "$TAG" "${{ steps.pack.outputs.zip_interactive }}" "${{ steps.pack.outputs.zip_aroma }}" \
             --repo "${{ github.repository }}" \
             --title "${{ inputs.kernel_name }} $TAG" \
-            --notes "Versi source: st${ST_VERSION}. Maya Kernel cherry-pick: ${MAYA_MERGE}. LTO: ${LTO_FINAL:-none}. Kernel whyred dari ${{ inputs.kernel_repo }} (${{ inputs.kernel_branch }}) + upstream CIP merge: ${CIP_MERGED:-tidak} ${CIP_COMMIT:+@ ${CIP_COMMIT:0:8}} + BakaSU ${KSU_LABEL:-$KSU_REF} @ ${KSU_COMMIT:0:8} (SELinux: ${KSU_SEL_NOTE}, hook: ${KSU_HOOK_MODE}) + NoMount: ${NOMOUNT_ENABLE} (${NOMOUNT_TAG}, built-in) + SUSFS: ${SUSFS_ENABLE} (${SUSFS_VER:-tidak}, sisi-KernelSU: ${SUSFS_GLUE:-tidak}) + fgetpriority: ${FGP_ENABLE} (${FGP_COMMIT:0:8}, built-in) + Maple I/O: ${MAPLE_ENABLE}. Maya memory tuning + backport CodeLinaro 5.15 (mmcc, qmi, dwc3): ${MAYA_MEM_PICKED:-0} commit; CRYPTO_LZO (LZO-RLE zram): ${LZO_RLE:-0}. CAF: ${CAF_MERGED:-tidak} (${CAF_TAG_USED:-$CAF_TAG}). Versi driver ${KSU_DRV_VERSION} = manager versionCode ${KSU_MGR_CODE}. Manager: BakaSU v1.0.0 (com.resukisu.resukisu, versionCode ${KSU_MGR_CODE}) dari https://github.com/Baka-SU/BakaSU; sertifikat manager diperiksa terhadap driver."
+            --notes "CPU scheduler: BORE=${BORE_ENABLE}. Versi source: st${ST_VERSION}. Maya Kernel cherry-pick: ${MAYA_MERGE}. LTO: ${LTO_FINAL:-none}. Kernel whyred dari ${{ inputs.kernel_repo }} (${{ inputs.kernel_branch }}) + upstream CIP merge: ${CIP_MERGED:-tidak} ${CIP_COMMIT:+@ ${CIP_COMMIT:0:8}} + BakaSU ${KSU_LABEL:-$KSU_REF} @ ${KSU_COMMIT:0:8} (SELinux: ${KSU_SEL_NOTE}, hook: ${KSU_HOOK_MODE}) + NoMount: ${NOMOUNT_ENABLE} (${NOMOUNT_TAG}, built-in) + SUSFS: ${SUSFS_ENABLE} (${SUSFS_VER:-tidak}, sisi-KernelSU: ${SUSFS_GLUE:-tidak}) + fgetpriority: ${FGP_ENABLE} (${FGP_COMMIT:0:8}, built-in) + Maple I/O: ${MAPLE_ENABLE}. Maya memory tuning + backport CodeLinaro 5.15 (mmcc, qmi, dwc3): ${MAYA_MEM_PICKED:-0} commit; CRYPTO_LZO (LZO-RLE zram): ${LZO_RLE:-0}. CAF: ${CAF_MERGED:-tidak} (${CAF_TAG_USED:-$CAF_TAG}). BBRv3, ADIOS, Baseband-guard, re-noroi: ${PORT_DONE:-tidak}. Versi driver ${KSU_DRV_VERSION} = manager versionCode ${KSU_MGR_CODE}. Manager: BakaSU v1.0.0 (com.resukisu.resukisu, versionCode ${KSU_MGR_CODE}) dari https://github.com/Baka-SU/BakaSU; sertifikat manager diperiksa terhadap driver."
+
+      # ---------------------------------------------------------------------------------------------
+      # UJI PORTING (informasi saja): coba cherry-pick commit re-noroi/kernel_sm8250 satu per satu di
+      # worktree TERPISAH. Tidak mengubah kernel yang sudah dibuild. Hasilnya diunggah sebagai artifact.
+      # ---------------------------------------------------------------------------------------------
+      - name: Uji porting commit re-noroi (maple tree, per-VMA lock, BBRv3, ROCCET, BPF, softlock)
+        if: ${{ always() && env.PORT_PROBE == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 90
+        working-directory: kernel
+        run: |
+          set -uo pipefail
+          OUT="$GITHUB_WORKSPACE/port-report"; mkdir -p "$OUT"
+          WT="$RUNNER_TEMP/port-wt"
+          git cherry-pick --abort 2>/dev/null || true
+          git remote remove port 2>/dev/null || true
+          git remote add port "$PORT_REPO"
+          SHAS="$(for r in $PORT_RANGES; do echo "${r%%..*}"; echo "${r##*..}"; done | sort -u)"
+          git fetch --no-tags --filter=blob:none port $SHAS || { echo "::error::fetch $PORT_REPO gagal"; exit 1; }
+          git worktree add -f --detach "$WT" HEAD || exit 1
+          g() { git -C "$WT" -c user.name=probe -c user.email=probe@localhost "$@"; }
+          printf 'status\tkelompok\tcommit\tjudul\tfile_konflik\n' > "$OUT/port-report.tsv"
+          for r in $PORT_RANGES; do
+            echo "== Rentang $r =="
+            git log --reverse --topo-order --format='%h %s' "$r" > "$OUT/commits-${r:0:8}.txt" || continue
+            for c in $(git rev-list --reverse --topo-order --no-merges "$r"); do
+              subj="$(git log -1 --format=%s "$c" | tr '\t' ' ')"
+              files="$(git diff-tree --no-commit-id --name-only -r "$c")"
+              key="$(printf '%s\n%s' "$subj" "$files" | tr 'A-Z' 'a-z')"
+              case "$key" in
+                *roccet*) grp=roccet ;;
+                *bbr*) grp=bbr ;;
+                *bpf*) grp=bpf ;;
+                *per-vma*|*"per vma"*|*vma_lock*|*"vma lock"*) grp=per-vma-lock ;;
+                *maple_tree*|*"maple tree"*) grp=maple-tree ;;
+                *softlock*|*"soft lockup"*|*lockup*) grp=softlock ;;
+                *) grp=lain ;;
+              esac
+              bad=""
+              if g cherry-pick -x "$c" >"$RUNNER_TEMP/pick.log" 2>&1; then
+                st=BERSIH
+              else
+                bad="$(g diff --name-only --diff-filter=U | paste -sd, -)"
+                if [ -n "$bad" ]; then st=KONFLIK
+                elif grep -qiE 'is now empty|nothing to commit' "$RUNNER_TEMP/pick.log"; then st=SUDAH-ADA
+                else st=ERROR; bad="$(head -3 "$RUNNER_TEMP/pick.log" | tr '\n\t' '  ')"
+                fi
+                g reset -q --hard; g cherry-pick --quit 2>/dev/null || true
+              fi
+              printf '%s\t%s\t%s\t%s\t%s\n' "$st" "$grp" "${c:0:12}" "$subj" "$bad" >> "$OUT/port-report.tsv"
+            done
+          done
+          {
+            echo "### Uji porting re-noroi (BERSIH belum berarti bisa dikompilasi)"
+            echo '```'
+            tail -n +2 "$OUT/port-report.tsv" | awk -F'\t' '{n[$2" "$1]++} END{for(k in n) print k": "n[k]}' | sort
+            echo '```'
+          } | tee "$OUT/ringkasan.md" >> "$GITHUB_STEP_SUMMARY"
+          cat "$OUT/ringkasan.md"
+          git worktree remove --force "$WT"
+
+      - name: Upload laporan uji porting
+        if: ${{ always() && env.PORT_PROBE == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: laporan-porting-renoroi
+          path: port-report/
+          if-no-files-found: warn
