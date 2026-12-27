@@ -5,8 +5,8 @@ name: Whyred Kernel 4.19 - BakaSU + NoMount + CIP + BBR + BORE + Maple
 # fgetpriority, CIP, CAF, Maya, re-noroi (ROCCET + BPF + lz4 1.11.1 + 118 perbaikan), BBRv3, ADIOS, Baseband-guard, Reflex,
 # Samsung SSG, BORE, Maple, DroidSpaces.
 # Khusus whyred: defconfig, LTO default full, packaging AnyKernel3 whyred, installer-whyred.zip.
-# Installer: pilihan UV/OV, energy model, OC/UC, ZRAM, dan CPU scheduler BORE aktif/mati (parameter boot sched_bore=).
-# WAJIB ada di root repo: bbrv3-whyred.patch, adios.c, installer-whyred.zip.
+# Installer: pilihan UV/OV, energy model, OC/UC, ZRAM. BORE selalu aktif (sama dengan lavender).
+# WAJIB di root repo: installer-whyred.zip. bbrv3-whyred.patch dan adios.c: bila tidak ada, diambil dari repo lavender.
 # Manager: APK BakaSU v1.0.0 versionCode 35353.
 
 on:
@@ -291,6 +291,28 @@ jobs:
     timeout-minutes: 180
 
     steps:
+      - name: Periksa file pendukung (bbrv3, adios, installer)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FALLBACK_REPO: sabrangmowo4-png/bakasu-lavenda
+        run: |
+          set -uo pipefail
+          D="$RUNNER_TEMP/deps"; mkdir -p "$D"; BAD=0
+          ambil() { # <repo> <file> <ref opsional>
+            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+              "${GITHUB_API_URL}/repos/$1/contents/$2${3:+?ref=$3}" -o "$D/$2"
+          }
+          cek() { # <file>
+            if ambil "$GITHUB_REPOSITORY" "$1" "$GITHUB_SHA"; then echo "OK      $1 (repo ini)"
+            elif ambil "$FALLBACK_REPO" "$1"; then echo "::notice::$1 diambil dari $FALLBACK_REPO"
+            else echo "::error::$1 tidak ada di root repo ini maupun di $FALLBACK_REPO (atau repo itu private). Upload file tersebut ke root repo ini."; BAD=1; fi
+          }
+          if [ "$PORT_BBR3" = true ]; then cek bbrv3-whyred.patch; fi
+          if [ "$ADIOS_ENABLE" = true ]; then cek adios.c; fi
+          if ambil "$GITHUB_REPOSITORY" installer-whyred.zip "$GITHUB_SHA"; then echo "OK      installer-whyred.zip"
+          else echo "::error::installer-whyred.zip belum di-upload ke root repo ini"; BAD=1; fi
+          [ "$BAD" = 0 ] || exit 1
+
       - name: Bebaskan ruang disk
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -982,10 +1004,7 @@ jobs:
         working-directory: kernel
         run: |
           set -euo pipefail
-          P="$RUNNER_TEMP/bbrv3-whyred.patch"
-          curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" \
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/contents/bbrv3-whyred.patch?ref=${GITHUB_SHA}" -o "$P" \
-            || { echo "::error::bbrv3-whyred.patch belum diunggah ke root repo"; exit 1; }
+          P="$RUNNER_TEMP/deps/bbrv3-whyred.patch"
           git apply --check "$P" || { echo "::error::bbrv3-whyred.patch tidak cocok dengan source ini"; exit 1; }
           git apply --index "$P"
           git -c user.name=port -c user.email=port@localhost commit -qm "tcp: BBRv3"
@@ -4036,9 +4055,7 @@ jobs:
         working-directory: kernel
         run: |
           set -euo pipefail
-          curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github.raw" \
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/contents/adios.c?ref=${GITHUB_SHA}" -o block/adios-iosched.c \
-            || { echo "::error::adios.c belum diunggah ke root repo"; exit 1; }
+          cp "$RUNNER_TEMP/deps/adios.c" block/adios-iosched.c
           grep -q 'elevator_name = "adios"' block/adios-iosched.c || { echo "::error::adios.c bukan source ADIOS"; exit 1; }
           # Penyesuaian ke tree ini: completed_request menerima (rq, u64), dan "for (int i ...)" butuh gnu11
           sed -i 's/^static void adios_completed_request(struct request \*rq) {/static void adios_completed_request(struct request *rq, u64 now_ns) {/' block/adios-iosched.c
@@ -4073,32 +4090,6 @@ jobs:
           if grep -qE '^config LSM$' security/Kconfig; then
             sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
           fi
-
-      - name: Parameter boot sched_bore= (pilihan BORE di installer)
-        if: ${{ env.BORE_ENABLE == 'true' }}
-        working-directory: kernel
-        run: |
-          python3 - <<'PY'
-          import re, sys
-          p = 'kernel/sched/bore.c'
-          s = open(p).read()
-          if '__setup("sched_bore="' in s or 'early_param("sched_bore"' in s:
-              print('parameter sched_bore= sudah ada'); sys.exit(0)
-          m = re.search(r'^[^\n;=(]*\b(sched_bore|sysctl_sched_bore)\b[^\n;=(]*=\s*[^;\n]+;', s, re.M)
-          if not m:
-              print('::error::variabel sched_bore tidak ditemukan di bore.c; kirim log ini')
-              print('\n'.join(l for l in s.splitlines() if 'sched_bore' in l))
-              sys.exit(1)
-          v = m.group(1)
-          s += ("\n#include <linux/init.h>\n"
-                "static int __init bore_boot_setup(char *str)\n{\n"
-                "\tif (str[0] == '0')\n\t\t%s = 0;\n"
-                "\telse if (str[0] == '1')\n\t\t%s = 1;\n"
-                "\treturn 1;\n}\n"
-                '__setup("sched_bore=", bore_boot_setup);\n') % (v, v)
-          open(p, 'w').write(s)
-          print('::notice::parameter boot sched_bore= dipasang (variabel %s)' % v)
-          PY
 
       - name: Verifikasi dukungan OC/UC, ZRAM resize, UV/OV di tree
         working-directory: kernel
