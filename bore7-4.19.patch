@@ -1,0 +1,146 @@
+diff --git a/include/linux/sched.h b/include/linux/sched.h
+index 9a73b902c..49c05f706 100644
+--- a/include/linux/sched.h
++++ b/include/linux/sched.h
+@@ -842,6 +842,7 @@ struct bore_ctx {
+ 	u32	child_burst_cnt;
+ 	u64	child_burst_cached;
+ 	u64	group_burst_cached;
++	u64	credit_sleep;
+ 	u8	stop_update;
+ };
+ #endif
+diff --git a/kernel/sched/bore.c b/kernel/sched/bore.c
+index a2ef0d5e5..88828c491 100644
+--- a/kernel/sched/bore.c
++++ b/kernel/sched/bore.c
+@@ -13,8 +13,9 @@ u32 __read_mostly sched_bore = 1;
+ DEFINE_STATIC_KEY_TRUE(sched_bore_enabled);
+ u32 __read_mostly sched_burst_inherit_type = 2;
+ u32 __read_mostly sched_burst_smoothness = 1;
+-u32 __read_mostly sched_burst_penalty_offset = 24;
+-u32 __read_mostly sched_burst_penalty_scale = 1280;
++u32 __read_mostly sched_burst_penalty_offset = 27;
++u32 __read_mostly sched_burst_penalty_scale = 1024;
++u32 __read_mostly sched_credit_cap_us = 16000;
+ u32 __read_mostly sched_burst_cache_lifetime = 60000000;
+ 
+ #define BORE_MAX_PENALTY ((40U << 8) - 1)
+@@ -52,7 +53,8 @@ static u32 binary_smooth(u32 new, u32 old)
+ 	s32 inc = (s32)new - (s32)old;
+ 
+ 	if (inc >= 0)
+-		return old + ((u32)inc >> sched_burst_smoothness);
++		return old + (((u32)inc + (1U << sched_burst_smoothness) - 1) >>
++			      sched_burst_smoothness);
+ 	return new;
+ }
+ 
+@@ -109,6 +111,26 @@ void restart_burst_bore(struct task_struct *p)
+ #endif
+ }
+ 
++/* BORE 7.0.0 sleep credit */
++void bore_note_sleep(struct task_struct *p, u64 now)
++{
++	p->bore.credit_sleep = now;
++}
++
++u64 bore_credit_ns(struct task_struct *p)
++{
++	u64 cap = (u64)sched_credit_cap_us * NSEC_PER_USEC;
++	s64 slept;
++
++	if (!bore_enabled() || !p->bore.credit_sleep)
++		return 0;
++	slept = rq_clock(task_rq(p)) - p->bore.credit_sleep;
++	if (slept <= 0)
++		return 0;
++	p->bore.credit_sleep = 0;
++	return min_t(u64, slept, cap);
++}
++
+ #define BORE_CACHE_SAMPLE 63
+ #define BORE_CACHE_SCAN (BORE_CACHE_SAMPLE * 2)
+ 
+@@ -242,6 +264,7 @@ void task_fork_bore(struct task_struct *p)
+ 		p->bore.prev_penalty = inherited;
+ 	p->bore.curr_penalty = 0;
+ 	p->bore.burst_time = 0;
++	p->bore.credit_sleep = 0;
+ 	bore_set_penalty(p);
+ #ifdef CONFIG_SCHED_EEVDF
+ 	bore_eevdf_commit(p);
+@@ -260,7 +283,7 @@ void __init sched_init_bore(void)
+ 		static_branch_enable(&sched_bore_enabled);
+ 	else
+ 		static_branch_disable(&sched_bore_enabled);
+-	pr_info("BORE: CFS burst scoring\n");
++	pr_info("BORE 7.0.0 (partial 4.19 backport)\n");
+ }
+ 
+ #ifdef CONFIG_SYSCTL
+@@ -333,6 +356,13 @@ static struct ctl_table sched_bore_table[] = {
+ 		.extra1		= &bore_zero,
+ 		.extra2		= &bore_12bit,
+ 	},
++	{
++		.procname	= "sched_credit_cap_us",
++		.data		= &sched_credit_cap_us,
++		.maxlen		= sizeof(u32),
++		.mode		= 0644,
++		.proc_handler	= proc_dointvec,
++	},
+ 	{
+ 		.procname	= "sched_burst_cache_lifetime",
+ 		.data		= &sched_burst_cache_lifetime,
+diff --git a/kernel/sched/bore.h b/kernel/sched/bore.h
+index 1efe8d579..53565aa3b 100644
+--- a/kernel/sched/bore.h
++++ b/kernel/sched/bore.h
+@@ -9,6 +9,9 @@ extern u32 sched_burst_smoothness;
+ extern u32 sched_burst_penalty_offset;
+ extern u32 sched_burst_penalty_scale;
+ extern u32 sched_burst_cache_lifetime;
++extern u32 sched_credit_cap_us;
++void bore_note_sleep(struct task_struct *p, u64 now);
++u64 bore_credit_ns(struct task_struct *p);
+ DECLARE_STATIC_KEY_TRUE(sched_bore_enabled);
+ 
+ void sched_init_bore(void);
+@@ -31,6 +34,8 @@ static inline u8 bore_score(struct task_struct *p)
+ #define sched_bore 0
+ static inline bool bore_enabled(void) { return false; }
+ static inline void sched_init_bore(void) { }
++static inline void bore_note_sleep(struct task_struct *p, u64 now) { }
++static inline u64 bore_credit_ns(struct task_struct *p) { return 0; }
+ static inline void reset_task_bore(struct task_struct *p) { }
+ static inline void update_curr_bore(struct task_struct *p, u64 delta_exec) { }
+ static inline void restart_burst_bore(struct task_struct *p) { }
+diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
+index 85978e1d2..839c67431 100644
+--- a/kernel/sched/fair.c
++++ b/kernel/sched/fair.c
+@@ -4506,6 +4506,14 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
+ {
+ #ifdef CONFIG_SCHED_EEVDF
+ 	eevdf_place_entity(cfs_rq, se, initial);
++	if (!initial && entity_is_task(se)) {
++		u64 credit = bore_credit_ns(task_of(se));
++
++		/* clamp: keep at least half of the virtual slice */
++		if (credit)
++			se->deadline -= min_t(u64, credit,
++					      (se->deadline - se->vruntime) / 2);
++	}
+ #else
+ 	u64 vruntime = cfs_rq->min_vruntime;
+ 
+@@ -6100,6 +6108,7 @@ static void dequeue_task_fair(struct rq *rq, struct task_struct *p, int flags)
+ 		if (rq->curr == p)
+ 			update_curr(cfs_rq_of(&p->se));
+ 		restart_burst_bore(p);
++		bore_note_sleep(p, rq_clock(rq));
+ 	}
+ 
+ 	util_est_dequeue(&rq->cfs, p);
